@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 410" font-family="Sarabun, 'TH SarabunPSK', sans-serif">
+  <defs>
+    <linearGradient id="gm3_7" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b45309"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="410" rx="24" fill="url(#gm3_7)"/>
+  <circle cx="740" cy="60" r="110" fill="#ffffff" fill-opacity="0.08"/>
+  <circle cx="70" cy="370" r="85" fill="#ffffff" fill-opacity="0.07"/>
+  <rect x="40" y="34" width="235" height="32" rx="16" fill="#ffffff" fill-opacity="0.22"/>
+  <text x="56" y="55" font-size="14" font-weight="700" fill="#ffffff">ม.3 แผนที่ 7 • ว 4.2 ม.3/2</text>
+  <text x="40" y="106" font-size="27" font-weight="700" fill="#ffffff">เสกตัวเลขเป็นแผนภูมิสีสันสดใสด้วย Excel</text>
+  <text x="40" y="138" font-size="16" fill="#e2e8f0">เลือกชนิดกราฟให้ตรงโจทย์และเล่าเรื่องด้วยข้อมูล (Data Storytelling)</text>
+  
+    <g>
+      <rect x="40.0" y="175" width="228.0" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
+      <rect x="54.0" y="191" width="44" height="44" rx="12" fill="#b45309" fill-opacity="0.14"/>
+      <text x="76.0" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#b45309">📊</text>
+      <text x="56.0" y="264" font-size="16" font-weight="700" fill="#0f172a">คอลัมน์ & แท่ง</text>
+      <text x="56.0" y="292" font-size="13.5" fill="#475569">เปรียบเทียบจำนวนหรือคะแนนระหว่างกล</text>
+      <text x="56.0" y="314" font-size="13.5" fill="#475569">ุ่มอย่างชัดเจน</text>
+      <text x="56.0" y="336" font-size="13.5" fill="#475569"></text>
+      <circle cx="154.0" cy="360" r="3.5" fill="#f59e0b" opacity="0.65"/>
+    </g>
+    <g>
+      <rect x="286.0" y="175" width="228.0" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
+      <rect x="300.0" y="191" width="44" height="44" rx="12" fill="#b45309" fill-opacity="0.14"/>
+      <text x="322.0" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#b45309">📈</text>
+      <text x="302.0" y="264" font-size="16" font-weight="700" fill="#0f172a">เส้น (Line Chart)</text>
+      <text x="302.0" y="292" font-size="13.5" fill="#475569">แสดงแนวโน้มการเปลี่ยนแปลงของข้อมูล</text>
+      <text x="302.0" y="314" font-size="13.5" fill="#475569">ตามช่วงเวลา</text>
+      <text x="302.0" y="336" font-size="13.5" fill="#475569"></text>
+      <circle cx="400.0" cy="360" r="3.5" fill="#f59e0b" opacity="0.65"/>
+    </g>
+    <g>
+      <rect x="532.0" y="175" width="228.0" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
+      <rect x="546.0" y="191" width="44" height="44" rx="12" fill="#b45309" fill-opacity="0.14"/>
+      <text x="568.0" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#b45309">🥧</text>
+      <text x="548.0" y="264" font-size="16" font-weight="700" fill="#0f172a">วงกลม (Pie Chart)</text>
+      <text x="548.0" y="292" font-size="13.5" fill="#475569">แสดงสัดส่วนร้อยละของส่วนย่อยเทียบก</text>
+      <text x="548.0" y="314" font-size="13.5" fill="#475569">ับทั้งหมด 100%</text>
+      <text x="548.0" y="336" font-size="13.5" fill="#475569"></text>
+      <circle cx="646.0" cy="360" r="3.5" fill="#f59e0b" opacity="0.65"/>
+    </g>
+  <text x="277.0" y="280" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff">→</text><text x="523.0" y="280" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff">→</text>
+</svg>

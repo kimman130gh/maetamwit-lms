@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 410" font-family="Sarabun, 'TH SarabunPSK', sans-serif">
+  <defs>
+    <linearGradient id="gm3_3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4c1d95"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="410" rx="24" fill="url(#gm3_3)"/>
+  <circle cx="740" cy="60" r="110" fill="#ffffff" fill-opacity="0.08"/>
+  <circle cx="70" cy="370" r="85" fill="#ffffff" fill-opacity="0.07"/>
+  <rect x="40" y="34" width="235" height="32" rx="16" fill="#ffffff" fill-opacity="0.22"/>
+  <text x="56" y="55" font-size="14" font-weight="700" fill="#ffffff">ม.3 แผนที่ 3 • ว 4.1 ม.3/3, ว 4.2 ม.3/1</text>
+  <text x="40" y="106" font-size="27" font-weight="700" fill="#ffffff">ผังงานหุ่นยนต์ยอดนักคิด (Flowchart Adventure)</text>
+  <text x="40" y="138" font-size="16" fill="#e2e8f0">ออกแบบตรรกะระบบอัตโนมัติครบ 3 โครงสร้าง ลำดับ ทางเลือก และทำซ้ำ</text>
+  
+    <g>
+      <rect x="40.0" y="175" width="228.0" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
+      <rect x="54.0" y="191" width="44" height="44" rx="12" fill="#4c1d95" fill-opacity="0.14"/>
+      <text x="76.0" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#4c1d95">1→2</text>
+      <text x="56.0" y="264" font-size="16" font-weight="700" fill="#0f172a">ลำดับ (Sequence)</text>
+      <text x="56.0" y="292" font-size="13.5" fill="#475569">อ่านค่าเซนเซอร์และประมวลผลเป็นขั้น</text>
+      <text x="56.0" y="314" font-size="13.5" fill="#475569">จากบนลงล่าง</text>
+      <text x="56.0" y="336" font-size="13.5" fill="#475569"></text>
+      <circle cx="154.0" cy="360" r="3.5" fill="#7c3aed" opacity="0.65"/>
+    </g>
+    <g>
+      <rect x="286.0" y="175" width="228.0" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
+      <rect x="300.0" y="191" width="44" height="44" rx="12" fill="#4c1d95" fill-opacity="0.14"/>
+      <text x="322.0" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#4c1d95">◇</text>
+      <text x="302.0" y="264" font-size="16" font-weight="700" fill="#0f172a">ทางเลือก (Selection)</text>
+      <text x="302.0" y="292" font-size="13.5" fill="#475569">ตรวจเกณฑ์ค่าความชื้น/อุณหภูมิเพื่อ</text>
+      <text x="302.0" y="314" font-size="13.5" fill="#475569">ตัดสินใจสั่งงาน</text>
+      <text x="302.0" y="336" font-size="13.5" fill="#475569"></text>
+      <circle cx="400.0" cy="360" r="3.5" fill="#7c3aed" opacity="0.65"/>
+    </g>
+    <g>
+      <rect x="532.0" y="175" width="228.0" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
+      <rect x="546.0" y="191" width="44" height="44" rx="12" fill="#4c1d95" fill-opacity="0.14"/>
+      <text x="568.0" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#4c1d95">↻</text>
+      <text x="548.0" y="264" font-size="16" font-weight="700" fill="#0f172a">ทำซ้ำ (Iteration)</text>
+      <text x="548.0" y="292" font-size="13.5" fill="#475569">วนตรวจสอบสถานะระบบอัตโนมัติต่อเนื่</text>
+      <text x="548.0" y="314" font-size="13.5" fill="#475569">องตลอดเวลา</text>
+      <text x="548.0" y="336" font-size="13.5" fill="#475569"></text>
+      <circle cx="646.0" cy="360" r="3.5" fill="#7c3aed" opacity="0.65"/>
+    </g>
+  <text x="277.0" y="280" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff">→</text><text x="523.0" y="280" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff">→</text>
+</svg>
