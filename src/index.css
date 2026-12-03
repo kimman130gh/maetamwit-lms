@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Sarabun', 'TH SarabunPSK', system-ui, -apple-system, sans-serif;
+  }
+}
+
+/* มาตรฐานเอกสารราชการและสถานศึกษาสำหรับการพิมพ์ A4 (บังคับ TH SarabunPSK 16pt) */
+.a4-print-sheet {
+  font-family: 'TH SarabunPSK', 'THSarabunPSK', 'Sarabun', serif;
+  font-size: 16pt;
+  line-height: 1.45;
+  color: #000000;
+}
+
+.a4-print-sheet h1 {
+  font-size: 20pt;
+  font-weight: 700;
+}
+
+.a4-print-sheet h2 {
+  font-size: 18pt;
+  font-weight: 700;
+}
+
+.a4-print-sheet h3 {
+  font-size: 16pt;
+  font-weight: 700;
+}
+
+.a4-print-sheet table,
+.a4-print-sheet th,
+.a4-print-sheet td {
+  font-family: 'TH SarabunPSK', 'THSarabunPSK', 'Sarabun', serif;
+  font-size: 16pt;
+  border-color: #000000;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 15mm 15mm 15mm 20mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    font-family: 'TH SarabunPSK', 'THSarabunPSK', 'Sarabun', serif !important;
+    font-size: 16pt !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .a4-print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+}

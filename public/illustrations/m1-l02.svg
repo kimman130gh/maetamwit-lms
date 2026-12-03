@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 410" font-family="Sarabun, 'TH SarabunPSK', sans-serif">
+  <defs>
+    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="410" rx="24" fill="url(#g2)"/>
+  <circle cx="740" cy="60" r="110" fill="#ffffff" fill-opacity="0.08"/>
+  <circle cx="70" cy="370" r="85" fill="#ffffff" fill-opacity="0.07"/>
+  <rect x="40" y="34" width="210" height="32" rx="16" fill="#ffffff" fill-opacity="0.22"/>
+  <text x="56" y="55" font-size="14" font-weight="700" fill="#ffffff">แผนที่ 2 • ว 4.2 ม.1/1</text>
+  <text x="40" y="106" font-size="28" font-weight="700" fill="#ffffff">แนวคิดเชิงนามธรรม & สัญลักษณ์ผังงาน</text>
+  <text x="40" y="138" font-size="16" fill="#e2e8f0">คัดกรองเฉพาะข้อมูลสำคัญ (Abstraction) และสื่อสารขั้นตอนด้วย Flowchart</text>
+  
+    <g>
+      <rect x="40.0" y="175" width="166.5" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
+      <rect x="54.0" y="191" width="44" height="44" rx="12" fill="#1e3a8a" fill-opacity="0.14"/>
+      <text x="76.0" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#1e3a8a">⬭</text>
+      <text x="56.0" y="264" font-size="16" font-weight="700" fill="#0f172a">วงรี (Terminator)</text>
+      <text x="56.0" y="292" font-size="13.5" fill="#475569">ใช้ระบุจุดเริ่มต้น (Start) และจุดส</text>
+      <text x="56.0" y="314" font-size="13.5" fill="#475569">ิ้นสุด (End)</text>
+      <text x="56.0" y="336" font-size="13.5" fill="#475569"></text>
+      <circle cx="123.2" cy="360" r="3.5" fill="#0284c7" opacity="0.65"/>
+    </g>
+    <g>
+      <rect x="224.5" y="175" width="166.5" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
+      <rect x="238.5" y="191" width="44" height="44" rx="12" fill="#1e3a8a" fill-opacity="0.14"/>
+      <text x="260.5" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#1e3a8a">▭</text>
+      <text x="240.5" y="264" font-size="16" font-weight="700" fill="#0f172a">สี่เหลี่ยม (Process)</text>
+      <text x="240.5" y="292" font-size="13.5" fill="#475569">ขั้นตอนการปฏิบัติงานหรือการประมวลผ</text>
+      <text x="240.5" y="314" font-size="13.5" fill="#475569">ลหลัก</text>
+      <text x="240.5" y="336" font-size="13.5" fill="#475569"></text>
+      <circle cx="307.8" cy="360" r="3.5" fill="#0284c7" opacity="0.65"/>
+    </g>
+    <g>
+      <rect x="409.0" y="175" width="166.5" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
+      <rect x="423.0" y="191" width="44" height="44" rx="12" fill="#1e3a8a" fill-opacity="0.14"/>
+      <text x="445.0" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#1e3a8a">◇</text>
+      <text x="425.0" y="264" font-size="16" font-weight="700" fill="#0f172a">ข้าวหลามตัด (Decision)</text>
+      <text x="425.0" y="292" font-size="13.5" fill="#475569">จุดตรวจสอบเงื่อนไข จริง / เท็จ เพื</text>
+      <text x="425.0" y="314" font-size="13.5" fill="#475569">่อแยกทาง</text>
+      <text x="425.0" y="336" font-size="13.5" fill="#475569"></text>
+      <circle cx="492.2" cy="360" r="3.5" fill="#0284c7" opacity="0.65"/>
+    </g>
+    <g>
+      <rect x="593.5" y="175" width="166.5" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
+      <rect x="607.5" y="191" width="44" height="44" rx="12" fill="#1e3a8a" fill-opacity="0.14"/>
+      <text x="629.5" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#1e3a8a">↓</text>
+      <text x="609.5" y="264" font-size="16" font-weight="700" fill="#0f172a">ลูกศร (Flowline)</text>
+      <text x="609.5" y="292" font-size="13.5" fill="#475569">กำหนดทิศทางการไหลของขั้นตอนการทำงา</text>
+      <text x="609.5" y="314" font-size="13.5" fill="#475569">น</text>
+      <text x="609.5" y="336" font-size="13.5" fill="#475569"></text>
+      <circle cx="676.8" cy="360" r="3.5" fill="#0284c7" opacity="0.65"/>
+    </g>
+  <text x="215.5" y="280" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff">→</text><text x="400.0" y="280" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff">→</text><text x="584.5" y="280" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff">→</text>
+</svg>

@@ -1,0 +1,353 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Download, Printer, Save, Settings } from 'lucide-react';
+import { PrintableGradebook } from '../../components/PrintableGradebook.tsx';
+import { buildHybridGradebook, exportGradebookCsv } from '../../lib/gradebook.ts';
+import { extractGradeFromText, extractRoomFromStudent } from '../../lib/roster.ts';
+import { supabase } from '../../lib/supabase.ts';
+import type {
+  ExamRef,
+  GradebookConfig,
+  LmsSubmission,
+  LmsWorksheet,
+  ScoreLite,
+  StudentRosterRow,
+} from '../../types/lms.ts';
+
+const DEFAULT_CONFIG: GradebookConfig = {
+  grade: 'ม.1',
+  academic_year: '2569',
+  term: '1',
+  weights_json: { worksheets: 30, post_tests: 10, unit_tests: 10, midterm: 20, final: 30 },
+  include_standalone_worksheets: true,
+  grade_cutoffs_json: [
+    { grade: '4', min: 80 },
+    { grade: '3.5', min: 75 },
+    { grade: '3', min: 70 },
+    { grade: '2.5', min: 65 },
+    { grade: '2', min: 60 },
+    { grade: '1.5', min: 55 },
+    { grade: '1', min: 50 },
+    { grade: '0', min: 0 },
+  ],
+  school_name: 'โรงเรียนแม่ต๋ำตาดควันวิทยาคม',
+  subject_name: 'การออกแบบและเทคโนโลยี & วิทยาการคำนวณ',
+  teacher_name: 'นายนิรุด ไชยเกษม',
+};
+
+export function GradebookView() {
+  const [grade, setGrade] = useState('ม.1');
+  const [roomFilter, setRoomFilter] = useState('ทั้งหมด');
+  const [mode, setMode] = useState<'hybrid' | 'raw'>('hybrid');
+  const [showSettings, setShowSettings] = useState(false);
+
+  const [roster, setRoster] = useState<StudentRosterRow[]>([]);
+  const [worksheets, setWorksheets] = useState<LmsWorksheet[]>([]);
+  const [submissions, setSubmissions] = useState<LmsSubmission[]>([]);
+  const [exams, setExams] = useState<ExamRef[]>([]);
+  const [scores, setScores] = useState<ScoreLite[]>([]);
+  const [config, setConfig] = useState<GradebookConfig>(DEFAULT_CONFIG);
+  const [msg, setMsg] = useState('');
+
+  const load = async () => {
+    const [rRes, wRes, subRes, eRes, sRes, cRes] = await Promise.all([
+      supabase.from('students').select('id, student_id, title_prefix, name, classroom_id, grade_level, seat_number, status'),
+      supabase.from('lms_worksheets').select('*').eq('grade', grade).order('id', { ascending: true }),
+      supabase.from('lms_submissions').select('*').eq('grade', grade),
+      supabase.from('exams').select('id, category, order_no, title').eq('grade', grade).order('order_no'),
+      supabase.from('scores').select('exam_id, student_code, score, max_score').eq('grade', grade),
+      supabase.from('lms_gradebook_configs').select('*').eq('grade', grade).limit(1).maybeSingle(),
+    ]);
+
+    const gradeRoster = ((rRes.data || []) as StudentRosterRow[]).filter(
+      (s) => extractGradeFromText(s.grade_level || s.classroom_id) === grade
+    );
+    setRoster(gradeRoster);
+    setWorksheets((wRes.data || []) as LmsWorksheet[]);
+    setSubmissions((subRes.data || []) as LmsSubmission[]);
+    setExams((eRes.data || []) as ExamRef[]);
+    setScores((sRes.data || []) as ScoreLite[]);
+    setConfig((cRes.data as GradebookConfig) || { ...DEFAULT_CONFIG, grade });
+  };
+
+  useEffect(() => {
+    load();
+  }, [grade]);
+
+  const rooms = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of roster) {
+      const r = extractRoomFromStudent(s);
+      if (r) set.add(r);
+    }
+    return ['ทั้งหมด', ...Array.from(set).sort((a, b) => a.localeCompare(b, 'th', { numeric: true }))];
+  }, [roster]);
+
+  const filteredRoster = useMemo(
+    () =>
+      roomFilter === 'ทั้งหมด'
+        ? roster
+        : roster.filter((s) => extractRoomFromStudent(s) === roomFilter),
+    [roster, roomFilter]
+  );
+
+  const rows = useMemo(
+    () =>
+      buildHybridGradebook({
+        roster: filteredRoster,
+        worksheets,
+        submissions,
+        exams,
+        scores,
+        config,
+      }),
+    [filteredRoster, worksheets, submissions, exams, scores, config]
+  );
+
+  const saveConfig = async () => {
+    setMsg('');
+    const { error } = await supabase
+      .from('lms_gradebook_configs')
+      .upsert({ ...config, grade, updated_at: new Date().toISOString() }, { onConflict: 'grade,academic_year,term' });
+    if (error) setMsg(`บันทึกตั้งค่าไม่สำเร็จ: ${error.message}`);
+    else {
+      setMsg('บันทึกสัดส่วนคะแนนและหัวกระดาษ ปพ.5 เรียบร้อยแล้ว');
+      setShowSettings(false);
+    }
+  };
+
+  const handleDownloadCsv = () => {
+    const csv = exportGradebookCsv(rows, { grade, room: roomFilter, worksheets });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gradebook_${grade}_${roomFilter}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const weightSum =
+    (config.weights_json.worksheets || 0) +
+    (config.weights_json.post_tests || 0) +
+    (config.weights_json.unit_tests || 0) +
+    (config.weights_json.midterm || 0) +
+    (config.weights_json.final || 0);
+
+  return (
+    <div className="space-y-4">
+      <div className="no-print space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={grade}
+              onChange={(e) => {
+                setGrade(e.target.value);
+                setRoomFilter('ทั้งหมด');
+              }}
+              className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-semibold"
+            >
+              <option value="ม.1">ม.1</option>
+              <option value="ม.2">ม.2</option>
+              <option value="ม.3">ม.3</option>
+            </select>
+            <select
+              value={roomFilter}
+              onChange={(e) => setRoomFilter(e.target.value)}
+              className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm"
+            >
+              {rooms.map((r) => (
+                <option key={r} value={r}>
+                  ห้อง: {r}
+                </option>
+              ))}
+            </select>
+            <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setMode('hybrid')}
+                className={`rounded-lg px-3 py-1 ${mode === 'hybrid' ? 'bg-white text-blue-800 shadow-xs' : 'text-slate-600'}`}
+              >
+                ตัดเกรด 0–4 (B)
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('raw')}
+                className={`rounded-lg px-3 py-1 ${mode === 'raw' ? 'bg-white text-blue-800 shadow-xs' : 'text-slate-600'}`}
+              >
+                คะแนนดิบรายใบงาน (A)
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowSettings((s) => !s)}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              <Settings className="h-3.5 w-3.5" /> ตั้งค่าน้ำหนัก/ปพ.5
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadCsv}
+              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+            >
+              <Download className="h-3.5 w-3.5" /> ส่งออก Excel (CSV)
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1 rounded-xl bg-blue-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-800"
+            >
+              <Printer className="h-3.5 w-3.5" /> พิมพ์ ปพ.5 (A4)
+            </button>
+          </div>
+        </div>
+
+        {msg && <div className="rounded-xl bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800">{msg}</div>}
+
+        {showSettings && (
+          <div className="rounded-2xl border-2 border-blue-200 bg-white p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-slate-900">ตั้งค่าน้ำหนักคะแนน (รวมปัจจุบัน: {weightSum}/100)</h3>
+              <button
+                type="button"
+                onClick={saveConfig}
+                className="inline-flex items-center gap-1 rounded-xl bg-blue-700 px-4 py-1.5 text-xs font-bold text-white"
+              >
+                <Save className="h-3.5 w-3.5" /> บันทึกตั้งค่า
+              </button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-5">
+              {(
+                [
+                  ['worksheets', 'ใบงาน'],
+                  ['post_tests', 'หลังเรียน'],
+                  ['unit_tests', 'ท้ายหน่วย'],
+                  ['midterm', 'กลางภาค'],
+                  ['final', 'ปลายภาค'],
+                ] as const
+              ).map(([k, label]) => (
+                <label key={k} className="text-xs font-semibold text-slate-700">
+                  {label}
+                  <input
+                    type="number"
+                    value={config.weights_json[k]}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        weights_json: { ...config.weights_json, [k]: Number(e.target.value) },
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-bold"
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <input
+                type="text"
+                value={config.teacher_name || ''}
+                onChange={(e) => setConfig({ ...config, teacher_name: e.target.value })}
+                placeholder="ชื่อครูผู้สอน"
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+              />
+              <input
+                type="text"
+                value={config.head_dept_name || ''}
+                onChange={(e) => setConfig({ ...config, head_dept_name: e.target.value })}
+                placeholder="ชื่อหัวหน้ากลุ่มสาระฯ"
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+              />
+              <input
+                type="text"
+                value={config.director_name || ''}
+                onChange={(e) => setConfig({ ...config, director_name: e.target.value })}
+                placeholder="ชื่อผู้อำนวยการสถานศึกษา"
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <table className="w-full min-w-[780px] text-left text-xs">
+            <thead className="bg-slate-100 font-bold text-slate-700">
+              <tr>
+                <th className="px-3 py-3">รหัส</th>
+                <th className="px-3 py-3">ห้อง</th>
+                <th className="px-3 py-3">ชื่อ-นามสกุล</th>
+                {mode === 'raw' ? (
+                  worksheets.map((w) => (
+                    <th key={w.id} className="px-2 py-3 text-center">
+                      {w.id.replace(/^M\d_/, '')}
+                    </th>
+                  ))
+                ) : (
+                  <>
+                    <th className="px-2 py-3 text-center">Pre%</th>
+                    <th className="px-2 py-3 text-center">Post%</th>
+                    <th className="px-2 py-3 text-center">ใบงาน ({config.weights_json.worksheets})</th>
+                    <th className="px-2 py-3 text-center">หลังเรียน ({config.weights_json.post_tests})</th>
+                    <th className="px-2 py-3 text-center">ท้ายหน่วย ({config.weights_json.unit_tests})</th>
+                    <th className="px-2 py-3 text-center">กลางภาค ({config.weights_json.midterm})</th>
+                    <th className="px-2 py-3 text-center">ปลายภาค ({config.weights_json.final})</th>
+                  </>
+                )}
+                <th className="px-3 py-3 text-center">รวม 100</th>
+                <th className="px-3 py-3 text-center">เกรด</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {rows.map((r) => (
+                <tr key={r.studentCode} className="hover:bg-slate-50">
+                  <td className="px-3 py-2.5 font-mono">{r.studentCode}</td>
+                  <td className="px-3 py-2.5">{r.room}</td>
+                  <td className="px-3 py-2.5 font-medium text-slate-900">{r.fullName}</td>
+                  {mode === 'raw' ? (
+                    worksheets.map((w) => {
+                      const val = r.worksheetScores[w.id];
+                      const st = r.worksheetStatuses[w.id];
+                      return (
+                        <td key={w.id} className="px-2 py-2.5 text-center">
+                          {val != null ? (
+                            <span className="font-bold text-emerald-700">{val}</span>
+                          ) : st === 'not_submitted' ? (
+                            <span className="text-slate-300">-</span>
+                          ) : (
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800">
+                              รอ
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })
+                  ) : (
+                    <>
+                      <td className="px-2 py-2.5 text-center text-slate-500">{r.preAvgPct ?? '-'}</td>
+                      <td className="px-2 py-2.5 text-center text-sky-700">{r.postAvgPct ?? '-'}</td>
+                      <td className="px-2 py-2.5 text-center">{r.categoryWeighted.worksheets}</td>
+                      <td className="px-2 py-2.5 text-center">{r.categoryWeighted.post_tests}</td>
+                      <td className="px-2 py-2.5 text-center">{r.categoryWeighted.unit_tests}</td>
+                      <td className="px-2 py-2.5 text-center">{r.categoryWeighted.midterm}</td>
+                      <td className="px-2 py-2.5 text-center">{r.categoryWeighted.final}</td>
+                    </>
+                  )}
+                  <td className="px-3 py-2.5 text-center font-bold text-slate-900">{r.weightedTotal}</td>
+                  <td className="px-3 py-2.5 text-center font-extrabold text-blue-800">{r.thaiGrade}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <PrintableGradebook
+        config={config}
+        roomLabel={roomFilter}
+        worksheets={worksheets}
+        rows={rows}
+      />
+    </div>
+  );
+}

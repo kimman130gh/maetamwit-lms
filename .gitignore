@@ -1,0 +1,13 @@
+node_modules/
+dist/
+tsconfig.tsbuildinfo
+.env
+.env.local
+.env.*.local
+scripts/.env.worker
+supabase/seed_m1_keys.sql
+.superpowers/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

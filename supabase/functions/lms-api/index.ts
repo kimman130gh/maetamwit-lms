@@ -1,0 +1,501 @@
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { corsHeaders } from 'jsr:@supabase/supabase-js@2/cors';
+import {
+  signStudentToken,
+  validateSchoolCredentials,
+  verifyStudentToken,
+  type StudentTokenPayload,
+} from './auth.ts';
+import {
+  decideSubmissionTransition,
+  gradeObjectiveBlocks,
+  gradeTopicQuizAnswers,
+  isSubmissionEditable,
+  type SubmissionStatus,
+  type TopicQuizKeyEntry,
+  type WorksheetBlockLite,
+} from './grading.ts';
+
+const ALLOWED_IMAGE_MIME: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+const MAX_STUDENT_UPLOAD_BYTES = 1024 * 1024; // 1 MB server cap
+const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8' },
+  });
+}
+
+function extractRoom(gradeLevel: string | null, classroomId: string | null): string {
+  const gl = (gradeLevel || '').trim();
+  const mThai = gl.match(/มัธยมศึกษาปีที่\s*([1-6])\s*\/\s*(\d+)/);
+  if (mThai) return `ม.${mThai[1]}/${mThai[2]}`;
+  const mShort = gl.match(/ม\.\s*([1-6])\s*\/\s*(\d+)/);
+  if (mShort) return `ม.${mShort[1]}/${mShort[2]}`;
+  const cid = (classroomId || '').trim();
+  const mCls = cid.match(/CLS_M([1-6])_(\d+)/i);
+  if (mCls) return `ม.${mCls[1]}/${mCls[2]}`;
+  return gl || cid || 'ม.1/1';
+}
+
+function extractGrade(room: string): string {
+  const m = room.match(/ม\.\s*([1-6])/);
+  return m ? `ม.${m[1]}` : 'ม.1';
+}
+
+function matchesRoomFilter(allowedRooms: string[] | null | undefined, studentRoom: string): boolean {
+  if (!allowedRooms || allowedRooms.length === 0) return true;
+  return allowedRooms.includes('ทั้งหมด') || allowedRooms.includes(studentRoom);
+}
+
+function sanitizeSubmissionForStudent(sub: Record<string, unknown>) {
+  if (sub.status === 'approved') return sub;
+  return {
+    ...sub,
+    ai_score: null,
+    ai_rubric_json: null,
+    ai_feedback: null,
+    teacher_score: null,
+    ai_claim_token: null,
+  };
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+  if (req.method !== 'POST') {
+    return jsonResponse({ error: 'Method not allowed' }, 405);
+  }
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const sessionSecret = Deno.env.get('LMS_SESSION_SECRET') || serviceKey;
+  if (!supabaseUrl || !serviceKey) {
+    return jsonResponse({ error: 'Server misconfigured' }, 500);
+  }
+
+  const db = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON payload' }, 400);
+  }
+
+  const action = String(body.action || '');
+
+  // 1. Student login (authoritative lookup against public.students)
+  if (action === 'student_login') {
+    const email = String(body.email || '');
+    const password = String(body.password || '');
+    const studentCode = validateSchoolCredentials(email, password);
+    if (!studentCode) {
+      return jsonResponse(
+        { error: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง (ใช้อีเมล mt00000@maetamwit.ac.th และรหัส Mtwit00000)' },
+        401
+      );
+    }
+
+    const { data: rosterRow, error: rosterErr } = await db
+      .from('students')
+      .select('student_id, title_prefix, name, classroom_id, grade_level, seat_number, status')
+      .eq('student_id', studentCode)
+      .maybeSingle();
+
+    if (rosterErr || !rosterRow) {
+      return jsonResponse(
+        { error: `ไม่พบเลขประจำตัว ${studentCode} ในทะเบียนนักเรียนของโรงเรียน กรุณาติดต่อครูผู้สอน` },
+        401
+      );
+    }
+
+    const room = extractRoom(rosterRow.grade_level, rosterRow.classroom_id);
+    const grade = extractGrade(room);
+    const titlePrefix = (rosterRow.title_prefix || '').trim();
+    const rawName = (rosterRow.name || '').trim();
+    const fullName =
+      titlePrefix && !rawName.startsWith(titlePrefix) ? `${titlePrefix}${rawName}` : rawName;
+
+    const token = await signStudentToken(
+      { studentCode, grade, room, exp: Date.now() + SESSION_TTL_MS },
+      sessionSecret
+    );
+
+    return jsonResponse({
+      token,
+      student: {
+        studentCode,
+        titlePrefix,
+        fullName,
+        grade,
+        room,
+        seatNumber: rosterRow.seat_number ?? null,
+      },
+    });
+  }
+
+  // All remaining actions require valid HMAC student token
+  const authHeader = req.headers.get('x-lms-token') || String(body.token || '');
+  const session: StudentTokenPayload | null = await verifyStudentToken(authHeader, sessionSecret);
+  if (!session) {
+    return jsonResponse({ error: 'เซสชันหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่' }, 401);
+  }
+
+  const { studentCode, grade, room } = session;
+
+  // 2. Student Dashboard payload
+  if (action === 'student_dashboard') {
+    const [annRes, lessonRes, topicRes, attemptRes, wsRes, progRes, subRes, examRes, scoreRes] =
+      await Promise.all([
+        db
+          .from('lms_announcements')
+          .select('*')
+          .eq('published', true)
+          .in('grade', ['ทั้งหมด', grade])
+          .order('pinned', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(30),
+        db
+          .from('lms_lessons')
+          .select('*')
+          .eq('grade', grade)
+          .eq('published', true)
+          .order('unit_no', { ascending: true })
+          .order('lesson_no', { ascending: true }),
+        db.from('lms_lesson_topics').select('*').order('topic_no', { ascending: true }),
+        db.from('lms_topic_attempts').select('*').eq('student_code', studentCode),
+        db
+          .from('lms_worksheets')
+          .select('*')
+          .eq('grade', grade)
+          .eq('published', true)
+          .order('id', { ascending: true }),
+        db.from('lms_lesson_progress').select('*').eq('student_code', studentCode),
+        db.from('lms_submissions').select('*').eq('student_code', studentCode),
+        db.from('exams').select('id, grade, category, order_no, title, approved').eq('grade', grade),
+        db
+          .from('scores')
+          .select('exam_id, student_code, score, max_score, percentage, submitted_at')
+          .eq('student_code', studentCode),
+      ]);
+
+    const announcements = (annRes.data || []).filter((a) => matchesRoomFilter(a.target_rooms, room));
+    const lessons = (lessonRes.data || []).filter((l) => matchesRoomFilter(l.published_rooms, room));
+    const lessonIds = new Set(lessons.map((l) => l.id));
+    const topics = (topicRes.data || []).filter((t) => lessonIds.has(t.lesson_id));
+    const worksheets = (wsRes.data || []).filter((w) => matchesRoomFilter(w.published_rooms, room));
+    const submissions = (subRes.data || []).map((s) =>
+      sanitizeSubmissionForStudent(s as Record<string, unknown>)
+    );
+
+    return jsonResponse({
+      announcements,
+      lessons,
+      topics,
+      topicAttempts: attemptRes.data || [],
+      worksheets,
+      progress: progRes.data || [],
+      submissions,
+      exams: examRes.data || [],
+      scores: scoreRes.data || [],
+    });
+  }
+
+  // 3. Mark lesson studied
+  if (action === 'mark_studied') {
+    const lessonId = String(body.lessonId || '');
+    if (!lessonId) return jsonResponse({ error: 'Missing lessonId' }, 400);
+    const { error } = await db.from('lms_lesson_progress').upsert(
+      { student_code: studentCode, lesson_id: lessonId, studied_at: new Date().toISOString() },
+      { onConflict: 'student_code,lesson_id' }
+    );
+    if (error) return jsonResponse({ error: error.message }, 400);
+    return jsonResponse({ ok: true });
+  }
+
+  // 4. Submit sub-topic mastery checkpoint quiz (5 questions, pass >= 4/5)
+  if (action === 'submit_topic_quiz') {
+    const topicId = String(body.topicId || '');
+    const answers = (body.answers || {}) as Record<string, number>;
+    if (!topicId) return jsonResponse({ error: 'Missing topicId' }, 400);
+
+    const { data: topic, error: topicErr } = await db
+      .from('lms_lesson_topics')
+      .select('id, lesson_id, topic_no, pass_score')
+      .eq('id', topicId)
+      .maybeSingle();
+
+    if (topicErr || !topic) return jsonResponse({ error: 'ไม่พบหัวข้อบทเรียนนี้' }, 404);
+
+    // Enforce sequential unlock: if topic_no > 1, previous topic must be passed
+    if (topic.topic_no > 1) {
+      const { data: prevTopics } = await db
+        .from('lms_lesson_topics')
+        .select('id')
+        .eq('lesson_id', topic.lesson_id)
+        .lt('topic_no', topic.topic_no);
+      const prevIds = (prevTopics || []).map((t) => t.id);
+      if (prevIds.length > 0) {
+        const { data: prevAttempts } = await db
+          .from('lms_topic_attempts')
+          .select('topic_id, passed')
+          .eq('student_code', studentCode)
+          .in('topic_id', prevIds);
+        const passedSet = new Set((prevAttempts || []).filter((a) => a.passed).map((a) => a.topic_id));
+        const allPrevPassed = prevIds.every((id) => passedSet.has(id));
+        if (!allPrevPassed) {
+          return jsonResponse(
+            { error: 'กรุณาผ่านแบบทดสอบหัวข้อก่อนหน้าให้ได้ตามเกณฑ์ก่อนข้ามมาหัวข้อนี้' },
+            403
+          );
+        }
+      }
+    }
+
+    const { data: keyRow, error: keyErr } = await db
+      .from('lms_topic_quiz_keys')
+      .select('answer_key_json')
+      .eq('topic_id', topicId)
+      .maybeSingle();
+
+    if (keyErr || !keyRow) return jsonResponse({ error: 'ไม่พบเฉลยข้อสอบประจำหัวข้อ' }, 500);
+
+    const result = gradeTopicQuizAnswers(
+      keyRow.answer_key_json as Record<string, TopicQuizKeyEntry>,
+      answers,
+      topic.pass_score
+    );
+
+    const { data: existing } = await db
+      .from('lms_topic_attempts')
+      .select('*')
+      .eq('topic_id', topicId)
+      .eq('student_code', studentCode)
+      .maybeSingle();
+
+    const nowIso = new Date().toISOString();
+    const alreadyPassed = Boolean(existing?.passed);
+    const passedNow = alreadyPassed || result.passed;
+    const bestScore = Math.max(Number(existing?.best_score ?? 0), result.score);
+    const attemptCount = Number(existing?.attempt_count ?? 0) + 1;
+
+    const { data: savedAttempt, error: saveErr } = await db
+      .from('lms_topic_attempts')
+      .upsert(
+        {
+          topic_id: topicId,
+          student_code: studentCode,
+          score: result.score,
+          max_score: result.maxScore,
+          passed: passedNow,
+          attempt_count: attemptCount,
+          best_score: bestScore,
+          last_answers_json: answers,
+          passed_at: existing?.passed_at || (result.passed ? nowIso : null),
+          updated_at: nowIso,
+        },
+        { onConflict: 'topic_id,student_code' }
+      )
+      .select('*')
+      .single();
+
+    if (saveErr) return jsonResponse({ error: saveErr.message }, 400);
+
+    return jsonResponse({
+      ...result,
+      attempt: savedAttempt,
+      unlockedNext: passedNow,
+    });
+  }
+
+  // Helper to fetch roster name for submission writes
+  const getStudentFullName = async (): Promise<string> => {
+    const { data } = await db
+      .from('students')
+      .select('title_prefix, name')
+      .eq('student_id', studentCode)
+      .maybeSingle();
+    const p = (data?.title_prefix || '').trim();
+    const n = (data?.name || '').trim();
+    return p && !n.startsWith(p) ? `${p}${n}` : n || studentCode;
+  };
+
+  // 5. Save Worksheet Draft
+  if (action === 'save_draft') {
+    const worksheetId = String(body.worksheetId || '');
+    const answers = (body.answers || {}) as Record<string, unknown>;
+    if (!worksheetId) return jsonResponse({ error: 'Missing worksheetId' }, 400);
+
+    const { data: existing } = await db
+      .from('lms_submissions')
+      .select('*')
+      .eq('worksheet_id', worksheetId)
+      .eq('student_code', studentCode)
+      .maybeSingle();
+
+    if (existing && !isSubmissionEditable(existing.status as SubmissionStatus)) {
+      return jsonResponse(
+        { error: 'ใบงานนี้ถูกส่งแล้ว ไม่สามารถบันทึกร่างทับได้จนกว่าครูจะส่งกลับแก้ไข' },
+        409
+      );
+    }
+
+    const fullName = await getStudentFullName();
+    const nextStatus: SubmissionStatus =
+      existing?.status === 'revision_requested' ? 'revision_requested' : 'draft';
+
+    const { data: saved, error } = await db
+      .from('lms_submissions')
+      .upsert(
+        {
+          worksheet_id: worksheetId,
+          student_code: studentCode,
+          grade,
+          student_room: room,
+          student_name: fullName,
+          answers_json: answers,
+          status: nextStatus,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'worksheet_id,student_code' }
+      )
+      .select('*')
+      .single();
+
+    if (error) return jsonResponse({ error: error.message }, 400);
+    return jsonResponse({ submission: sanitizeSubmissionForStudent(saved as Record<string, unknown>) });
+  }
+
+  // 6. Submit Worksheet (server-side objective auto-grade + enqueue written AI grading)
+  if (action === 'submit_worksheet') {
+    const worksheetId = String(body.worksheetId || '');
+    const answers = (body.answers || {}) as Record<string, unknown>;
+    if (!worksheetId) return jsonResponse({ error: 'Missing worksheetId' }, 400);
+
+    const [{ data: ws, error: wsErr }, { data: keyRow }, { data: existing }] = await Promise.all([
+      db.from('lms_worksheets').select('*').eq('id', worksheetId).maybeSingle(),
+      db.from('lms_worksheet_keys').select('answer_key_json').eq('worksheet_id', worksheetId).maybeSingle(),
+      db
+        .from('lms_submissions')
+        .select('*')
+        .eq('worksheet_id', worksheetId)
+        .eq('student_code', studentCode)
+        .maybeSingle(),
+    ]);
+
+    if (wsErr || !ws) return jsonResponse({ error: 'ไม่พบใบงานนี้ในระบบ' }, 404);
+
+    const transition = decideSubmissionTransition({
+      currentStatus: (existing?.status as SubmissionStatus) ?? null,
+      maxWrittenScore: Number(ws.max_written_score ?? 0),
+      dueAt: ws.due_at ?? null,
+      nowMs: Date.now(),
+      currentRevisionCount: Number(existing?.revision_count ?? 0),
+    });
+
+    if (!transition.allowed) {
+      return jsonResponse({ error: transition.reason }, transition.httpStatus);
+    }
+
+    const graded = gradeObjectiveBlocks(
+      (ws.schema_json || []) as WorksheetBlockLite[],
+      (keyRow?.answer_key_json || {}) as Record<string, unknown>,
+      answers
+    );
+
+    const fullName = await getStudentFullName();
+    const nowIso = new Date().toISOString();
+    const isAutoOnly = transition.nextStatus === 'approved';
+
+    const { data: saved, error: saveErr } = await db
+      .from('lms_submissions')
+      .upsert(
+        {
+          worksheet_id: worksheetId,
+          student_code: studentCode,
+          grade,
+          student_room: room,
+          student_name: fullName,
+          answers_json: answers,
+          auto_score: graded.autoScore,
+          auto_breakdown_json: graded.breakdown,
+          ai_score: null,
+          ai_rubric_json: null,
+          ai_feedback: null,
+          ai_graded_by: null,
+          ai_graded_at: null,
+          ai_claim_token: null,
+          ai_claimed_at: null,
+          teacher_score: null,
+          final_score: isAutoOnly ? Math.min(Number(ws.max_total_score), graded.autoScore) : null,
+          status: transition.nextStatus,
+          revision_count: transition.nextRevisionCount,
+          is_late: transition.isLate,
+          submitted_at: nowIso,
+          approved_at: isAutoOnly ? nowIso : null,
+          updated_at: nowIso,
+        },
+        { onConflict: 'worksheet_id,student_code' }
+      )
+      .select('*')
+      .single();
+
+    if (saveErr) return jsonResponse({ error: saveErr.message }, 400);
+    return jsonResponse({
+      submission: sanitizeSubmissionForStudent(saved as Record<string, unknown>),
+      autoScore: graded.autoScore,
+      maxAutoScore: graded.maxAutoScore,
+    });
+  }
+
+  // 7. Create Signed Upload URL for compressed student craft images (<= 1 MB, image/* only)
+  if (action === 'create_upload_url') {
+    const worksheetId = String(body.worksheetId || '').replace(/[^A-Za-z0-9_-]/g, '');
+    const mimeType = String(body.mimeType || '');
+    const fileSize = Number(body.fileSize || 0);
+    const ext = ALLOWED_IMAGE_MIME[mimeType];
+
+    if (!worksheetId) return jsonResponse({ error: 'Missing worksheetId' }, 400);
+    if (!ext) {
+      return jsonResponse({ error: 'อนุญาตเฉพาะไฟล์ภาพ JPG, PNG หรือ WebP เท่านั้น' }, 400);
+    }
+    if (!Number.isFinite(fileSize) || fileSize <= 0 || fileSize > MAX_STUDENT_UPLOAD_BYTES) {
+      return jsonResponse({ error: 'ขนาดไฟล์ภาพต้องไม่เกิน 1 MB' }, 400);
+    }
+
+    const storagePath = `students/${studentCode}/${worksheetId}/${crypto.randomUUID()}.${ext}`;
+    const { data, error } = await db.storage.from('lms-artifacts').createSignedUploadUrl(storagePath);
+    if (error || !data) {
+      return jsonResponse({ error: error?.message || 'ไม่สามารถสร้างลิงก์อัปโหลดได้' }, 500);
+    }
+
+    return jsonResponse({
+      storagePath,
+      signedUrl: data.signedUrl,
+      token: data.token,
+    });
+  }
+
+  // 8. Get short-lived signed read URL for student's own uploaded image
+  if (action === 'sign_read_url') {
+    const storagePath = String(body.storagePath || '');
+    if (!storagePath.startsWith(`students/${studentCode}/`)) {
+      return jsonResponse({ error: 'ไม่มีสิทธิ์เข้าถึงไฟล์นี้' }, 403);
+    }
+    const { data, error } = await db.storage.from('lms-artifacts').createSignedUrl(storagePath, 3600);
+    if (error || !data) return jsonResponse({ error: 'ไม่พบไฟล์ภาพ' }, 404);
+    return jsonResponse({ signedUrl: data.signedUrl });
+  }
+
+  return jsonResponse({ error: `Unknown action: ${action}` }, 400);
+});
