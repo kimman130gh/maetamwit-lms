@@ -49,12 +49,38 @@ export function GradebookView() {
   const [msg, setMsg] = useState('');
 
   const load = async () => {
-    const [rRes, wRes, subRes, eRes, sRes, cRes] = await Promise.all([
-      supabase.from('students').select('id, student_id, title_prefix, name, classroom_id, grade_level, seat_number, status'),
+    const fetchAllPaged = async <T,>(
+      table: 'scores' | 'lms_submissions',
+      columns: string
+    ): Promise<T[]> => {
+      const pageSize = 1000;
+      const acc: T[] = [];
+      for (let from = 0; ; from += pageSize) {
+        const { data } = await supabase
+          .from(table)
+          .select(columns)
+          .eq('grade', grade)
+          .range(from, from + pageSize - 1);
+        const batch = (data || []) as T[];
+        acc.push(...batch);
+        if (batch.length < pageSize) break;
+      }
+      return acc;
+    };
+
+    const [rRes, wRes, allSubs, eRes, allScores, cRes] = await Promise.all([
+      supabase
+        .from('students')
+        .select('id, student_id, title_prefix, name, classroom_id, grade_level, seat_number, status')
+        .range(0, 2999),
       supabase.from('lms_worksheets').select('*').eq('grade', grade).order('id', { ascending: true }),
-      supabase.from('lms_submissions').select('*').eq('grade', grade),
-      supabase.from('exams').select('id, category, order_no, title').eq('grade', grade).order('order_no'),
-      supabase.from('scores').select('exam_id, student_code, score, max_score').eq('grade', grade),
+      fetchAllPaged<LmsSubmission>('lms_submissions', '*'),
+      supabase
+        .from('exams')
+        .select('id, category, order_no, title, approved, question_count')
+        .eq('grade', grade)
+        .order('order_no'),
+      fetchAllPaged<ScoreLite>('scores', 'exam_id, student_code, score, max_score'),
       supabase.from('lms_gradebook_configs').select('*').eq('grade', grade).limit(1).maybeSingle(),
     ]);
 
@@ -63,9 +89,9 @@ export function GradebookView() {
     );
     setRoster(gradeRoster);
     setWorksheets((wRes.data || []) as LmsWorksheet[]);
-    setSubmissions((subRes.data || []) as LmsSubmission[]);
+    setSubmissions(allSubs);
     setExams((eRes.data || []) as ExamRef[]);
-    setScores((sRes.data || []) as ScoreLite[]);
+    setScores(allScores);
     setConfig((cRes.data as GradebookConfig) || { ...DEFAULT_CONFIG, grade });
   };
 

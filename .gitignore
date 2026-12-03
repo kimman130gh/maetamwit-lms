@@ -5,6 +5,8 @@ tsconfig.tsbuildinfo
 .env.local
 .env.*.local
 scripts/.env.worker
+scripts/generate_m1_assets.py
+scripts/m1_seed_manifest.json
 supabase/seed_m1_keys.sql
 .superpowers/
 __pycache__/

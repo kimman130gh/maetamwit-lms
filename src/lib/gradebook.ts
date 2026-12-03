@@ -19,6 +19,7 @@ export interface GradebookWorksheetRef {
   lesson_id: string | null;
   title: string;
   max_total_score: number;
+  published?: boolean;
 }
 
 export interface GradebookSubmissionRef {
@@ -84,7 +85,9 @@ export function dedupeBestExamScores(scores: ScoreLite[]): Map<string, ScoreLite
 
 export function buildHybridGradebook(input: GradebookBuildInput): GradebookRow[] {
   const activeWorksheets = input.worksheets.filter(
-    (w) => input.config.include_standalone_worksheets || w.lesson_id !== null
+    (w) =>
+      w.published !== false &&
+      (input.config.include_standalone_worksheets || w.lesson_id !== null)
   );
   const worksheetMaxTotal = activeWorksheets.reduce(
     (sum, w) => sum + Math.max(0, Number(w.max_total_score || 0)),
@@ -156,6 +159,9 @@ export function buildHybridGradebook(input: GradebookBuildInput): GradebookRow[]
           earned += Number(s.score);
           max += Number(s.max_score);
           hasAny = true;
+        } else if (bucket !== 'pre' && ex.approved === true) {
+          // Skipped approved exam counts as 0 against its expected max score (no 100% inflation)
+          max += Number(ex.question_count ?? 10);
         }
       }
       if (!hasAny || max <= 0) return null;

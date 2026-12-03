@@ -8,6 +8,8 @@ import {
 import {
   decideSubmissionTransition,
   gradeTopicQuizAnswers,
+  isSafeStudentStoragePath,
+  LMS_CORS_ALLOW_HEADERS,
 } from '../supabase/functions/lms-api/grading.ts';
 
 test('validateSchoolCredentials enforces mt00000@maetamwit.ac.th and Mtwit00000', () => {
@@ -89,4 +91,31 @@ test('gradeTopicQuizAnswers enforces >= 4/5 mastery gate and hides explanations 
   assert.equal(passRes.score, 4);
   assert.equal(passRes.passed, true);
   assert.equal(passRes.explanations.q1, 'คำอธิบาย 1');
+});
+
+test('gradeTopicQuizAnswers does NOT coerce null, empty string, or false to index 0', () => {
+  const key = {
+    q1: { correct_index: 0 },
+    q2: { correct_index: 0 },
+    q3: { correct_index: 0 },
+    q4: { correct_index: 0 },
+    q5: { correct_index: 0 },
+  };
+  const coerced = gradeTopicQuizAnswers(
+    key,
+    { q1: null as unknown as number, q2: '' as unknown as number, q3: false as unknown as number },
+    4
+  );
+  assert.equal(coerced.score, 0);
+  assert.equal(coerced.passed, false);
+});
+
+test('LMS_CORS_ALLOW_HEADERS includes x-lms-token and storage path blocks traversal', () => {
+  assert.ok(LMS_CORS_ALLOW_HEADERS.toLowerCase().includes('x-lms-token'));
+  assert.equal(
+    isSafeStudentStoragePath('12345', 'students/12345/M1_W05/550e8400-e29b-41d4-a716-446655440000.jpg'),
+    true
+  );
+  assert.equal(isSafeStudentStoragePath('12345', 'students/12345/../99999/secret.jpg'), false);
+  assert.equal(isSafeStudentStoragePath('12345', 'students/99999/M1_W05/a.jpg'), false);
 });

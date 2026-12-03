@@ -1,3 +1,19 @@
+export const LMS_CORS_ALLOW_HEADERS =
+  'authorization, x-client-info, apikey, content-type, x-lms-token';
+
+export function isSafeStudentStoragePath(studentCode: string, storagePath: string): boolean {
+  if (!studentCode || !storagePath || storagePath.includes('..') || storagePath.includes('\\')) {
+    return false;
+  }
+  const escapedCode = studentCode.replace(/[^0-9A-Za-z_-]/g, '');
+  if (!escapedCode || escapedCode !== studentCode) return false;
+  const re = new RegExp(
+    `^students/${escapedCode}/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\\.(jpg|jpeg|png|webp)$`,
+    'i'
+  );
+  return re.test(storagePath);
+}
+
 export type SubmissionStatus =
   | 'draft'
   | 'pending_ai_grade'
@@ -83,8 +99,8 @@ export function gradeTopicQuizAnswers(
 
   for (const qid of qIds) {
     const expected = Number(answerKey[qid]?.correct_index);
-    const actual = Number(studentAnswers?.[qid]);
-    if (Number.isInteger(actual) && actual === expected) {
+    const raw = studentAnswers?.[qid];
+    if (typeof raw === 'number' && Number.isInteger(raw) && raw === expected) {
       score++;
     }
   }

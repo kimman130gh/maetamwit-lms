@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { MarkdownBlock } from '../components/MarkdownBlock.tsx';
 import type { StudentDashboardPayload } from '../lib/studentApi.ts';
-import type { LmsLesson, StudentProfile } from '../types/lms.ts';
+import type { LmsLesson, LmsWorksheet, StudentProfile } from '../types/lms.ts';
 
 interface Props {
   student: StudentProfile;
@@ -22,6 +22,7 @@ interface Props {
   loading: boolean;
   onRefresh: () => void;
   onOpenLesson: (lesson: LmsLesson) => void;
+  onOpenStandaloneWorksheet: (worksheet: LmsWorksheet) => void;
   onLogout: () => void;
 }
 
@@ -31,6 +32,7 @@ export function StudentDashboardPage({
   loading,
   onRefresh,
   onOpenLesson,
+  onOpenStandaloneWorksheet,
   onLogout,
 }: Props) {
   const [tab, setTab] = useState<'lessons' | 'stream' | 'scores'>('lessons');
@@ -235,6 +237,10 @@ export function StudentDashboardPage({
                                 <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800">
                                   <CheckCircle2 className="h-3 w-3" /> ใบงาน {sub.final_score}/{ws?.max_total_score}
                                 </span>
+                              ) : sub?.status === 'revision_requested' ? (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-rose-100 px-2 py-0.5 font-semibold text-rose-800">
+                                  ส่งกลับแก้ไข
+                                </span>
                               ) : sub && sub.status !== 'draft' ? (
                                 <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
                                   <Clock className="h-3 w-3" /> รอตรวจข้อเขียน
@@ -264,9 +270,11 @@ export function StudentDashboardPage({
                   {standaloneWorksheets.map((ws) => {
                     const sub = submissionByWs.get(ws.id);
                     return (
-                      <div
+                      <button
                         key={ws.id}
-                        className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4"
+                        type="button"
+                        onClick={() => onOpenStandaloneWorksheet(ws)}
+                        className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:border-blue-400 hover:shadow-sm"
                       >
                         <div className="flex items-center gap-3">
                           <FileText className="h-5 w-5 text-blue-600" />
@@ -277,7 +285,8 @@ export function StudentDashboardPage({
                             </div>
                           </div>
                         </div>
-                      </div>
+                        <ChevronRight className="h-4 w-4 text-blue-700" />
+                      </button>
                     );
                   })}
                 </div>

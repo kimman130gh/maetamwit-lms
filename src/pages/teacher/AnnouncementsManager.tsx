@@ -46,10 +46,10 @@ export function AnnouncementsManager() {
     try {
       const ext = file.name.split('.').pop() || 'pdf';
       const path = `teacher/announcements/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
-      const { error } = await supabase.storage.from('lms-artifacts').upload(path, file);
+      const { error } = await supabase.storage.from('lms-teacher-files').upload(path, file);
       if (error) throw error;
       const { data: signed } = await supabase.storage
-        .from('lms-artifacts')
+        .from('lms-teacher-files')
         .createSignedUrl(path, 60 * 60 * 24 * 365);
       if (signed?.signedUrl) {
         setAttachments((prev) => [

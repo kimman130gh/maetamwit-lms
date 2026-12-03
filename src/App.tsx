@@ -12,7 +12,8 @@ import { StudentLessonPage } from './pages/StudentLessonPage.tsx';
 import { StudentLoginPage } from './pages/StudentLoginPage.tsx';
 import { TeacherLoginPage } from './pages/TeacherLoginPage.tsx';
 import { TeacherPortalPage } from './pages/TeacherPortalPage.tsx';
-import type { LmsLesson, LmsSubmission, StudentSession } from './types/lms.ts';
+import { WorksheetRenderer } from './components/WorksheetRenderer.tsx';
+import type { LmsLesson, LmsSubmission, LmsWorksheet, StudentSession } from './types/lms.ts';
 
 function isTeacherRoute(): boolean {
   return window.location.hash.startsWith('#/teacher');
@@ -30,6 +31,7 @@ export default function App() {
   const [loadingDash, setLoadingDash] = useState(false);
   const [dashError, setDashError] = useState('');
   const [activeLesson, setActiveLesson] = useState<LmsLesson | null>(null);
+  const [activeStandaloneWs, setActiveStandaloneWs] = useState<LmsWorksheet | null>(null);
 
   useEffect(() => {
     const onHash = () => setTeacherMode(isTeacherRoute());
@@ -179,6 +181,31 @@ export default function App() {
     );
   }
 
+  if (activeStandaloneWs) {
+    const sub = dashboard.submissions.find((s) => s.worksheet_id === activeStandaloneWs.id) || null;
+    return (
+      <div className="min-h-screen bg-slate-50 pb-12">
+        <div className="mx-auto max-w-4xl px-4 pt-5 space-y-4">
+          <button
+            type="button"
+            onClick={() => setActiveStandaloneWs(null)}
+            className="rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+          >
+            ← กลับหน้าหลัก
+          </button>
+          <WorksheetRenderer
+            token={studentSession.token}
+            studentCode={studentSession.student.studentCode}
+            worksheet={activeStandaloneWs}
+            submission={sub}
+            onSubmissionUpdated={handleSubmissionUpdated}
+            onRequestPrint={() => window.print()}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <StudentDashboardPage
       student={studentSession.student}
@@ -186,6 +213,7 @@ export default function App() {
       loading={loadingDash}
       onRefresh={() => fetchDashboard(studentSession)}
       onOpenLesson={(l) => setActiveLesson(l)}
+      onOpenStandaloneWorksheet={(w) => setActiveStandaloneWs(w)}
       onLogout={() => {
         clearStudentSession();
         setStudentSession(null);

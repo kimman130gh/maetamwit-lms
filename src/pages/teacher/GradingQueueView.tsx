@@ -71,11 +71,15 @@ export function GradingQueueView() {
     return s.status === statusFilter;
   });
 
-  const approveOne = async (sub: LmsSubmission) => {
+  const approveOne = async (sub: LmsSubmission, skipReload = false) => {
     const ws = worksheets.get(sub.worksheet_id);
     const edit = edits[sub.id] || { score: '', feedback: '' };
-    const writtenScore =
+    const maxWritten = Number(ws?.max_written_score ?? 10);
+    const parsedWritten =
       edit.score.trim() !== '' ? Number(edit.score) : Number(sub.ai_score ?? 0);
+    const writtenScore = Number.isFinite(parsedWritten)
+      ? Math.min(maxWritten, Math.max(0, parsedWritten))
+      : 0;
     const maxTotal = Number(ws?.max_total_score ?? 10);
     const finalScore = computeFinalWorksheetScore(Number(sub.auto_score || 0), writtenScore, maxTotal);
 
@@ -86,13 +90,15 @@ export function GradingQueueView() {
         teacher_feedback: edit.feedback.trim() || sub.ai_feedback || 'ผ่านเกณฑ์การประเมิน',
         final_score: finalScore,
         status: 'approved' as SubmissionStatus,
+        ai_claim_token: null,
+        ai_claimed_at: null,
         approved_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
       .eq('id', sub.id);
 
     if (error) setMsg(`ผิดพลาด: ${error.message}`);
-    else {
+    else if (!skipReload) {
       setMsg(`อนุมัติใบงานของ ${sub.student_name} (${finalScore}/${maxTotal}) เรียบร้อย`);
       await load();
     }
@@ -103,8 +109,10 @@ export function GradingQueueView() {
     if (targets.length === 0) return;
     if (!window.confirm(`ยืนยันอนุมัติคะแนนที่ AI ตรวจแล้วทั้งหมด ${targets.length} รายการ?`)) return;
     for (const sub of targets) {
-      await approveOne(sub);
+      await approveOne(sub, true);
     }
+    setMsg(`อนุมัติคะแนนที่ AI ตรวจแล้วครบ ${targets.length} รายการเรียบร้อย`);
+    await load();
   };
 
   const sendBackRevision = async (sub: LmsSubmission) => {
@@ -117,6 +125,8 @@ export function GradingQueueView() {
       .update({
         status: 'revision_requested',
         teacher_feedback: feedback.trim(),
+        ai_claim_token: null,
+        ai_claimed_at: null,
         updated_at: new Date().toISOString(),
       })
       .eq('id', sub.id);

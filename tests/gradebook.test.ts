@@ -89,3 +89,35 @@ test('buildHybridGradebook excludes Pre-Test and unapproved worksheets from weig
   assert.ok(csv.includes('10001'));
   assert.ok(csv.includes('3.5'));
 });
+
+test('skipping an approved exam counts as 0 against category max instead of inflating to 100%', () => {
+  const rows = buildHybridGradebook({
+    roster: [
+      {
+        id: '1',
+        student_id: '10001',
+        title_prefix: 'เด็กชาย',
+        name: 'กิตติ',
+        classroom_id: 'CLS_M1_1',
+        grade_level: 'ม.1/1',
+        seat_number: 1,
+        status: 'active',
+      },
+    ],
+    worksheets: [],
+    submissions: [],
+    exams: [
+      { id: 'M1_P01_POST', category: 'Post-test (หลังเรียนสุ่ม)', order_no: 102, approved: true, question_count: 10 },
+      { id: 'M1_P02_POST', category: 'Post-test (หลังเรียนสุ่ม)', order_no: 104, approved: true, question_count: 10 },
+    ],
+    scores: [{ exam_id: 'M1_P01_POST', student_code: '10001', score: 10, max_score: 10 }],
+    config: {
+      weights_json: { worksheets: 0, post_tests: 100, unit_tests: 0, midterm: 0, final: 0 },
+      include_standalone_worksheets: true,
+      grade_cutoffs_json: STANDARD_CUTOFFS,
+    },
+  });
+  // 10 out of (10 + 10) = 50%, NOT 100%!
+  assert.equal(rows[0].postAvgPct, 50);
+  assert.equal(rows[0].weightedTotal, 50);
+});

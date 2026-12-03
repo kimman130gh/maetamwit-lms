@@ -105,6 +105,10 @@ def parse_and_validate_ai_response(
     validated_items: list[dict[str, Any]] = []
     total_score = 0.0
 
+    missing_ids = [bid for bid in rubric_by_id if bid not in raw_by_id]
+    if rubric_by_id and missing_ids:
+        raise ValueError(f"AI response missing rubric block_id(s): {', '.join(missing_ids)}")
+
     for block_id, rdef in rubric_by_id.items():
         max_pts = max(0.0, float(rdef.get("max_score", 0)))
         dim = str(rdef.get("kpa_dim", "P"))
@@ -177,14 +181,35 @@ def load_env_file(env_path: Path) -> None:
         os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
-def process_one_submission(client: Any, grade: str | None = None, stale_minutes: int = 10) -> bool:
+def rollback_claim(client: Any, sub_id: str, claim_token: str | None) -> None:
+    """Safely revert a failed claim only if this worker still owns the active ai_grading lock."""
+    query = (
+        client.table("lms_submissions")
+        .update(
+            {
+                "status": "pending_ai_grade",
+                "ai_claim_token": None,
+                "ai_claimed_at": None,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+        .eq("id", sub_id)
+        .eq("status", "ai_grading")
+    )
+    if claim_token:
+        query = query.eq("ai_claim_token", claim_token)
+    query.execute()
+
+
+def process_one_submission(client: Any, grade: str | None = None, stale_minutes: int = 10) -> str:
+    """Returns 'graded', 'empty', or 'error'."""
     rpc_res = client.rpc(
         "claim_pending_lms_submission",
         {"p_worker_name": "cyrus", "p_grade": grade, "p_stale_minutes": stale_minutes},
     ).execute()
     rows = rpc_res.data or []
     if not rows:
-        return False
+        return "empty"
 
     sub = rows[0]
     sub_id = sub["id"]
@@ -236,21 +261,17 @@ def process_one_submission(client: Any, grade: str | None = None, stale_minutes:
                 "status": "ai_graded",
                 "updated_at": now_iso,
             }
-        ).eq("id", sub_id).eq("ai_claim_token", claim_token).execute()
+        ).eq("id", sub_id).eq("ai_claim_token", claim_token).eq("status", "ai_grading").execute()
 
         print(f"[Cyrus Worker] Graded {sub_id} -> ai_score={validated['ai_score']} (status=ai_graded)")
-        return True
+        return "graded"
     except Exception as exc:  # noqa: BLE001 — rollback claim cleanly on any worker error
-        print(f"[Cyrus Worker] Error grading {sub_id}: {exc} -> rolling back to pending_ai_grade", file=sys.stderr)
-        client.table("lms_submissions").update(
-            {
-                "status": "pending_ai_grade",
-                "ai_claim_token": None,
-                "ai_claimed_at": None,
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            }
-        ).eq("id", sub_id).execute()
-        return False
+        print(
+            f"[Cyrus Worker] Error grading {sub_id}: {exc} -> rolling back to pending_ai_grade",
+            file=sys.stderr,
+        )
+        rollback_claim(client, sub_id, claim_token)
+        return "error"
 
 
 def main() -> int:
@@ -275,13 +296,25 @@ def main() -> int:
     if args.watch and not args.once:
         print(f"[Cyrus Worker] Watching Supabase queue every {args.interval}s (grade={args.grade or 'ALL'})...")
         while True:
-            handled = process_one_submission(client, grade=args.grade)
-            if not handled:
-                time.sleep(max(3, args.interval))
+            try:
+                outcome = process_one_submission(client, grade=args.grade)
+                if outcome != "graded":
+                    time.sleep(max(3, args.interval))
+            except Exception as loop_exc:  # noqa: BLE001
+                print(f"[Cyrus Worker] Poll error: {loop_exc}", file=sys.stderr)
+                time.sleep(max(5, args.interval))
     else:
         count = 0
-        while process_one_submission(client, grade=args.grade):
-            count += 1
+        consecutive_errors = 0
+        while consecutive_errors < 3:
+            outcome = process_one_submission(client, grade=args.grade)
+            if outcome == "graded":
+                count += 1
+                consecutive_errors = 0
+            elif outcome == "empty":
+                break
+            else:
+                consecutive_errors += 1
         print(f"[Cyrus Worker] Sweep complete: graded {count} pending submission(s).")
     return 0
 

@@ -55,6 +55,41 @@ class TestCyrusWorker(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_and_validate_ai_response("not json at all", [], max_written_score=6)
 
+    def test_missing_rubric_blocks_raise_value_error_instead_of_zero_score(self):
+        rubric = [
+            {"block_id": "b1", "title": "อธิบาย IPO", "kpa_dim": "K", "max_score": 4, "grading_owner": "ai"},
+        ]
+        with self.assertRaises(ValueError):
+            parse_and_validate_ai_response('{"rubric":[],"overall_feedback":"ok"}', rubric, max_written_score=4)
+
+    def test_rollback_guards_with_claim_token_and_ai_grading_status(self):
+        from scripts.cyrus_grader_worker import rollback_claim
+
+        recorded = []
+
+        class FakeQuery:
+            def update(self, payload):
+                recorded.append(("update", payload))
+                return self
+
+            def eq(self, col, val):
+                recorded.append(("eq", col, val))
+                return self
+
+            def execute(self):
+                recorded.append(("execute",))
+                return None
+
+        class FakeClient:
+            def table(self, name):
+                recorded.append(("table", name))
+                return FakeQuery()
+
+        rollback_claim(FakeClient(), "sub-1", "tok-abc")
+        self.assertIn(("eq", "id", "sub-1"), recorded)
+        self.assertIn(("eq", "ai_claim_token", "tok-abc"), recorded)
+        self.assertIn(("eq", "status", "ai_grading"), recorded)
+
 
 if __name__ == "__main__":
     unittest.main()

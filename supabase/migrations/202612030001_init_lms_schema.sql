@@ -201,7 +201,10 @@ BEGIN
        s.status = 'pending_ai_grade'
        OR (
          s.status = 'ai_grading'
-         AND s.ai_claimed_at < now() - make_interval(mins => GREATEST(1, p_stale_minutes))
+         AND (
+           s.ai_claimed_at IS NULL
+           OR s.ai_claimed_at < now() - make_interval(mins => GREATEST(1, p_stale_minutes))
+         )
        )
      )
    ORDER BY s.submitted_at ASC NULLS LAST, s.updated_at ASC
@@ -309,20 +312,30 @@ END;
 $$;
 
 -- =========================================================================
--- STORAGE BUCKET: lms-artifacts (Private, signed URL access, teacher PDF/image)
+-- STORAGE BUCKETS:
+--   1) lms-artifacts      : Student craft photos ONLY (strict 1 MB cap, image/* only)
+--   2) lms-teacher-files  : Teacher announcements & handouts (5 MB cap, image/* + PDF)
 -- =========================================================================
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES (
-  'lms-artifacts',
-  'lms-artifacts',
-  false,
-  5242880,
-  ARRAY['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
-)
+VALUES
+  (
+    'lms-artifacts',
+    'lms-artifacts',
+    false,
+    1048576,
+    ARRAY['image/jpeg', 'image/png', 'image/webp']
+  ),
+  (
+    'lms-teacher-files',
+    'lms-teacher-files',
+    false,
+    5242880,
+    ARRAY['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
+  )
 ON CONFLICT (id) DO UPDATE
   SET public = false,
-      file_size_limit = 5242880,
-      allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+      file_size_limit = EXCLUDED.file_size_limit,
+      allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 DROP POLICY IF EXISTS "teacher_manage_lms_artifacts" ON storage.objects;
 CREATE POLICY "teacher_manage_lms_artifacts"
@@ -330,10 +343,10 @@ CREATE POLICY "teacher_manage_lms_artifacts"
   FOR ALL
   TO authenticated
   USING (
-    bucket_id = 'lms-artifacts'
+    bucket_id IN ('lms-artifacts', 'lms-teacher-files')
     AND EXISTS (SELECT 1 FROM public.teacher_admins WHERE user_id = (select auth.uid()))
   )
   WITH CHECK (
-    bucket_id = 'lms-artifacts'
+    bucket_id IN ('lms-artifacts', 'lms-teacher-files')
     AND EXISTS (SELECT 1 FROM public.teacher_admins WHERE user_id = (select auth.uid()))
   );

@@ -10,7 +10,9 @@ import {
   decideSubmissionTransition,
   gradeObjectiveBlocks,
   gradeTopicQuizAnswers,
+  isSafeStudentStoragePath,
   isSubmissionEditable,
+  LMS_CORS_ALLOW_HEADERS,
   type SubmissionStatus,
   type TopicQuizKeyEntry,
   type WorksheetBlockLite,
@@ -25,10 +27,15 @@ const ALLOWED_IMAGE_MIME: Record<string, string> = {
 const MAX_STUDENT_UPLOAD_BYTES = 1024 * 1024; // 1 MB server cap
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 
+const lmsCorsHeaders = {
+  ...corsHeaders,
+  'Access-Control-Allow-Headers': LMS_CORS_ALLOW_HEADERS,
+};
+
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8' },
+    headers: { ...lmsCorsHeaders, 'Content-Type': 'application/json; charset=utf-8' },
   });
 }
 
@@ -68,7 +75,7 @@ function sanitizeSubmissionForStudent(sub: Record<string, unknown>) {
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('ok', { headers: lmsCorsHeaders });
   }
   if (req.method !== 'POST') {
     return jsonResponse({ error: 'Method not allowed' }, 405);
@@ -237,6 +244,22 @@ Deno.serve(async (req: Request) => {
 
     if (topicErr || !topic) return jsonResponse({ error: 'ไม่พบหัวข้อบทเรียนนี้' }, 404);
 
+    // Enforce lesson publish + grade + room access
+    const { data: parentLesson } = await db
+      .from('lms_lessons')
+      .select('id, grade, published, published_rooms')
+      .eq('id', topic.lesson_id)
+      .maybeSingle();
+
+    if (
+      !parentLesson ||
+      !parentLesson.published ||
+      parentLesson.grade !== grade ||
+      !matchesRoomFilter(parentLesson.published_rooms, room)
+    ) {
+      return jsonResponse({ error: 'บทเรียนนี้ยังไม่เปิดให้ห้องของคุณเข้าถึง' }, 403);
+    }
+
     // Enforce sequential unlock: if topic_no > 1, previous topic must be passed
     if (topic.topic_no > 1) {
       const { data: prevTopics } = await db
@@ -336,6 +359,21 @@ Deno.serve(async (req: Request) => {
     const answers = (body.answers || {}) as Record<string, unknown>;
     if (!worksheetId) return jsonResponse({ error: 'Missing worksheetId' }, 400);
 
+    const { data: wsMeta } = await db
+      .from('lms_worksheets')
+      .select('id, grade, published, published_rooms')
+      .eq('id', worksheetId)
+      .maybeSingle();
+
+    if (
+      !wsMeta ||
+      !wsMeta.published ||
+      wsMeta.grade !== grade ||
+      !matchesRoomFilter(wsMeta.published_rooms, room)
+    ) {
+      return jsonResponse({ error: 'ใบงานนี้ยังไม่เปิดให้ห้องของคุณเข้าถึง' }, 403);
+    }
+
     const { data: existing } = await db
       .from('lms_submissions')
       .select('*')
@@ -395,6 +433,34 @@ Deno.serve(async (req: Request) => {
 
     if (wsErr || !ws) return jsonResponse({ error: 'ไม่พบใบงานนี้ในระบบ' }, 404);
 
+    if (!ws.published || ws.grade !== grade || !matchesRoomFilter(ws.published_rooms, room)) {
+      return jsonResponse({ error: 'ใบงานนี้ยังไม่เปิดให้ห้องของคุณส่งงาน' }, 403);
+    }
+
+    // Enforce topic mastery gate server-side if worksheet is bound to a lesson with topics
+    if (ws.lesson_id) {
+      const { data: lessonTopics } = await db
+        .from('lms_lesson_topics')
+        .select('id')
+        .eq('lesson_id', ws.lesson_id);
+      const topicIds = (lessonTopics || []).map((t) => t.id);
+      if (topicIds.length > 0) {
+        const { data: passedRows } = await db
+          .from('lms_topic_attempts')
+          .select('topic_id')
+          .eq('student_code', studentCode)
+          .eq('passed', true)
+          .in('topic_id', topicIds);
+        const passedSet = new Set((passedRows || []).map((r) => r.topic_id));
+        if (!topicIds.every((id) => passedSet.has(id))) {
+          return jsonResponse(
+            { error: 'กรุณาผ่านแบบทดสอบประจำหัวข้อย่อยให้ครบทุกหัวข้อก่อนส่งใบงาน' },
+            403
+          );
+        }
+      }
+    }
+
     const transition = decideSubmissionTransition({
       currentStatus: (existing?.status as SubmissionStatus) ?? null,
       maxWrittenScore: Number(ws.max_written_score ?? 0),
@@ -437,6 +503,7 @@ Deno.serve(async (req: Request) => {
           ai_claim_token: null,
           ai_claimed_at: null,
           teacher_score: null,
+          teacher_feedback: null,
           final_score: isAutoOnly ? Math.min(Number(ws.max_total_score), graded.autoScore) : null,
           status: transition.nextStatus,
           revision_count: transition.nextRevisionCount,
@@ -473,6 +540,32 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'ขนาดไฟล์ภาพต้องไม่เกิน 1 MB' }, 400);
     }
 
+    const [{ data: wsMeta }, { data: existingSub }] = await Promise.all([
+      db
+        .from('lms_worksheets')
+        .select('id, grade, published, published_rooms')
+        .eq('id', worksheetId)
+        .maybeSingle(),
+      db
+        .from('lms_submissions')
+        .select('status')
+        .eq('worksheet_id', worksheetId)
+        .eq('student_code', studentCode)
+        .maybeSingle(),
+    ]);
+
+    if (
+      !wsMeta ||
+      !wsMeta.published ||
+      wsMeta.grade !== grade ||
+      !matchesRoomFilter(wsMeta.published_rooms, room)
+    ) {
+      return jsonResponse({ error: 'ไม่มีสิทธิ์อัปโหลดไฟล์สำหรับใบงานนี้' }, 403);
+    }
+    if (existingSub && !isSubmissionEditable(existingSub.status as SubmissionStatus)) {
+      return jsonResponse({ error: 'ใบงานนี้ถูกส่งแล้ว ไม่สามารถอัปโหลดภาพเพิ่มได้' }, 409);
+    }
+
     const storagePath = `students/${studentCode}/${worksheetId}/${crypto.randomUUID()}.${ext}`;
     const { data, error } = await db.storage.from('lms-artifacts').createSignedUploadUrl(storagePath);
     if (error || !data) {
@@ -489,7 +582,7 @@ Deno.serve(async (req: Request) => {
   // 8. Get short-lived signed read URL for student's own uploaded image
   if (action === 'sign_read_url') {
     const storagePath = String(body.storagePath || '');
-    if (!storagePath.startsWith(`students/${studentCode}/`)) {
+    if (!isSafeStudentStoragePath(studentCode, storagePath)) {
       return jsonResponse({ error: 'ไม่มีสิทธิ์เข้าถึงไฟล์นี้' }, 403);
     }
     const { data, error } = await db.storage.from('lms-artifacts').createSignedUrl(storagePath, 3600);

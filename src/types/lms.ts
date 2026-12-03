@@ -250,6 +250,8 @@ export interface ExamRef {
   category: string;
   order_no?: number;
   title?: string;
+  approved?: boolean;
+  question_count?: number;
 }
 
 export interface ScoreLite {
