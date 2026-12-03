@@ -855,16 +855,16 @@ INSERT INTO public.lms_worksheets (
   updated_at = now();
 
 INSERT INTO public.lms_gradebook_configs (
-  grade, academic_year, term, weights_json, include_standalone_worksheets,
+  grade, subject_code, academic_year, term, weights_json, include_standalone_worksheets,
   school_name, subject_name, teacher_name
 ) VALUES (
-  'ม.3', '2569', '1',
+  'ม.3', 'TECH', '2569', '1',
   '{"worksheets":30,"post_tests":10,"unit_tests":10,"midterm":20,"final":30}'::jsonb,
   true,
   'โรงเรียนแม่ต๋ำตาดควันวิทยาคม',
   'การออกแบบและเทคโนโลยี & วิทยาการคำนวณ (ม.3)',
   'นายนิรุด ไชยเกษม'
-) ON CONFLICT (grade, academic_year, term) DO UPDATE SET
+) ON CONFLICT (grade, subject_code, academic_year, term) DO UPDATE SET
   teacher_name = EXCLUDED.teacher_name,
   updated_at = now();
 
