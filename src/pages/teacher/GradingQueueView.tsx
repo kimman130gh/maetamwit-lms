@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { CheckCheck, CheckCircle2, ExternalLink, RefreshCw, RotateCcw } from 'lucide-react';
+import { LMS_SUBJECTS, type SubjectCode } from '../../lib/subjects.ts';
 import { supabase } from '../../lib/supabase.ts';
 import { computeFinalWorksheetScore } from '../../lib/worksheetGrading.ts';
 import type { LmsSubmission, LmsWorksheet, SubmissionStatus } from '../../types/lms.ts';
 
 export function GradingQueueView() {
+  const [subject, setSubject] = useState<SubjectCode>('TECH');
   const [grade, setGrade] = useState('ม.1');
   const [statusFilter, setStatusFilter] = useState<string>('all_pending');
   const [submissions, setSubmissions] = useState<LmsSubmission[]>([]);
@@ -16,21 +18,22 @@ export function GradingQueueView() {
 
   const load = async () => {
     setLoading(true);
+    const wsGradeFilter = subject === 'TECH' ? grade : 'ทุกระดับ';
     const [{ data: wsData }, { data: subData }] = await Promise.all([
-      supabase.from('lms_worksheets').select('*').eq('grade', grade),
+      supabase.from('lms_worksheets').select('*').eq('subject_code', subject).eq('grade', wsGradeFilter),
       supabase
         .from('lms_submissions')
         .select('*')
         .eq('grade', grade)
         .neq('status', 'draft')
         .order('submitted_at', { ascending: false })
-        .limit(150),
+        .limit(200),
     ]);
     const wsMap = new Map<string, LmsWorksheet>();
     for (const w of (wsData || []) as LmsWorksheet[]) wsMap.set(w.id, w);
     setWorksheets(wsMap);
 
-    const list = (subData || []) as LmsSubmission[];
+    const list = ((subData || []) as LmsSubmission[]).filter((s) => wsMap.has(s.worksheet_id));
     setSubmissions(list);
 
     const initEdits: Record<string, { score: string; feedback: string }> = {};
@@ -61,7 +64,7 @@ export function GradingQueueView() {
 
   useEffect(() => {
     load();
-  }, [grade]);
+  }, [subject, grade]);
 
   const filtered = submissions.filter((s) => {
     if (statusFilter === 'all_pending') {
@@ -141,6 +144,17 @@ export function GradingQueueView() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={subject}
+            onChange={(e) => setSubject(e.target.value as SubjectCode)}
+            className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-semibold"
+          >
+            {LMS_SUBJECTS.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.shortName}
+              </option>
+            ))}
+          </select>
           <select
             value={grade}
             onChange={(e) => setGrade(e.target.value)}

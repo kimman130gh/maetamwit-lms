@@ -3,10 +3,19 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 
 const root = path.resolve(import.meta.dirname, '..');
-const grades = [
-  { code: 'm1', label: 'ม.1', manifestFile: 'm1_seed_manifest.json', checkDistribution: false },
-  { code: 'm2', label: 'ม.2', manifestFile: 'm2_seed_manifest.json', checkDistribution: true },
-  { code: 'm3', label: 'ม.3', manifestFile: 'm3_seed_manifest.json', checkDistribution: true },
+const groups = [
+  { code: 'm1', label: 'ม.1', manifestFile: 'm1_seed_manifest.json', expectedLessons: 10, expectedGrade: 'ม.1', checkDistribution: false, extraSql: [] },
+  { code: 'm2', label: 'ม.2', manifestFile: 'm2_seed_manifest.json', expectedLessons: 10, expectedGrade: 'ม.2', checkDistribution: true, extraSql: [] },
+  { code: 'm3', label: 'ม.3', manifestFile: 'm3_seed_manifest.json', expectedLessons: 10, expectedGrade: 'ม.3', checkDistribution: true, extraSql: [] },
+  {
+    code: 'office',
+    label: 'WORD+EXCEL+PPT',
+    manifestFile: 'office_seed_manifest.json',
+    expectedLessons: 15,
+    expectedGrade: 'ทุกระดับ',
+    checkDistribution: true,
+    extraSql: ['seed_office_exams.sql', 'seed_office_exam_keys.sql'],
+  },
 ];
 
 let totalLessons = 0;
@@ -14,11 +23,11 @@ let totalTopics = 0;
 let totalQuestions = 0;
 let totalBiased = 0;
 
-for (const g of grades) {
+for (const g of groups) {
   const manifestPath = path.join(root, 'scripts', g.manifestFile);
   assert.ok(fs.existsSync(manifestPath), `Missing manifest: ${manifestPath}`);
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  assert.equal(manifest.length, 10, `${g.label} must have 10 lessons`);
+  assert.equal(manifest.length, g.expectedLessons, `${g.label} must have ${g.expectedLessons} lessons`);
 
   let gradeTopics = 0;
   let gradeQuestions = 0;
@@ -27,7 +36,10 @@ for (const g of grades) {
   for (const entry of manifest) {
     totalLessons++;
     const { lesson, topics, worksheet } = entry;
-    assert.equal(lesson.grade, g.label, `Lesson ${lesson.id} grade mismatch`);
+    assert.equal(lesson.grade, g.expectedGrade, `Lesson ${lesson.id} grade mismatch`);
+    if (g.code === 'office') {
+      assert.ok(['WORD', 'EXCEL', 'PPT'].includes(lesson.subject_code), `Lesson ${lesson.id} invalid subject_code`);
+    }
     const svgPath = path.join(root, 'public', lesson.cover_image_url);
     assert.ok(fs.existsSync(svgPath), `Missing SVG illustration: ${svgPath}`);
     assert.ok(lesson.resources_json.length >= 1, `Lesson ${lesson.id} missing curated resources`);
@@ -81,8 +93,8 @@ for (const g of grades) {
     }
   }
 
-  assert.equal(gradeTopics, 20, `${g.label} must have 20 sub-topics`);
-  assert.equal(gradeQuestions, 100, `${g.label} must have 100 checkpoint questions`);
+  assert.equal(gradeTopics, g.expectedLessons * 2, `${g.label} must have ${g.expectedLessons * 2} sub-topics`);
+  assert.equal(gradeQuestions, g.expectedLessons * 10, `${g.label} must have ${g.expectedLessons * 10} checkpoint questions`);
 
   if (g.checkDistribution) {
     for (let idx = 0; idx < 4; idx++) {
@@ -94,17 +106,20 @@ for (const g of grades) {
   const sqlKeys = path.join(root, 'supabase', `seed_${g.code}_keys.sql`);
   assert.ok(fs.existsSync(sqlPublic), `Missing ${sqlPublic}`);
   assert.ok(fs.existsSync(sqlKeys), `Missing ${sqlKeys}`);
+  for (const extra of g.extraSql) {
+    assert.ok(fs.existsSync(path.join(root, 'supabase', extra)), `Missing ${extra}`);
+  }
 
   console.log(
-    `[${g.label}] OK: 10 lessons, 20 topics, 100 questions (answer index dist: [${dist.join(', ')}]), 10 worksheets, 10 SVGs`
+    `[${g.label}] OK: ${g.expectedLessons} lessons, ${gradeTopics} topics, ${gradeQuestions} questions (answer index dist: [${dist.join(', ')}]), ${g.expectedLessons} worksheets, ${g.expectedLessons} SVGs`
   );
 }
 
-assert.equal(totalLessons, 30, 'Total must be 30 lessons');
-assert.equal(totalTopics, 60, 'Total must be 60 sub-topics');
-assert.equal(totalQuestions, 300, 'Total must be 300 checkpoint questions');
+assert.equal(totalLessons, 45, 'Total must be 45 lessons');
+assert.equal(totalTopics, 90, 'Total must be 90 sub-topics');
+assert.equal(totalQuestions, 450, 'Total must be 450 checkpoint questions');
 assert.equal(totalBiased, 0, `Found ${totalBiased} length-biased checkpoint questions`);
 
 console.log(
-  `ALL GRADES VALIDATED OK: ${totalLessons} lessons, ${totalTopics} topics, ${totalQuestions} balanced checkpoint questions, 30 paperless worksheets, 30 SVG illustrations.`
+  `ALL COURSES VALIDATED OK: ${totalLessons} lessons, ${totalTopics} topics, ${totalQuestions} balanced checkpoint questions, 45 paperless worksheets, 45 SVG illustrations.`
 );

@@ -1,21 +1,26 @@
 import { useEffect, useState } from 'react';
 import { Lock, Plus, Save, Unlock } from 'lucide-react';
+import { LMS_SUBJECTS, type SubjectCode } from '../../lib/subjects.ts';
 import { supabase } from '../../lib/supabase.ts';
 import type { LmsLesson, LmsLessonTopic } from '../../types/lms.ts';
 
 export function LessonManager() {
+  const [subject, setSubject] = useState<SubjectCode>('TECH');
   const [grade, setGrade] = useState('ม.1');
   const [lessons, setLessons] = useState<LmsLesson[]>([]);
   const [topics, setTopics] = useState<LmsLessonTopic[]>([]);
   const [editing, setEditing] = useState<LmsLesson | null>(null);
   const [msg, setMsg] = useState('');
 
+  const effectiveGrade = subject === 'TECH' ? grade : 'ทุกระดับ';
+
   const load = async () => {
     const [{ data: lData }, { data: tData }] = await Promise.all([
       supabase
         .from('lms_lessons')
         .select('*')
-        .eq('grade', grade)
+        .eq('subject_code', subject)
+        .eq('grade', effectiveGrade)
         .order('unit_no', { ascending: true })
         .order('lesson_no', { ascending: true }),
       supabase.from('lms_lesson_topics').select('*').order('topic_no', { ascending: true }),
@@ -26,7 +31,7 @@ export function LessonManager() {
 
   useEffect(() => {
     load();
-  }, [grade]);
+  }, [subject, grade]);
 
   const togglePublish = async (lesson: LmsLesson) => {
     const next = !lesson.published;
@@ -39,10 +44,11 @@ export function LessonManager() {
 
   const createBlankLesson = () => {
     const nextNo = lessons.length + 1;
-    const prefix = grade.replace('ม.', 'M');
+    const prefix = subject === 'TECH' ? grade.replace('ม.', 'M') : subject;
     setEditing({
       id: `${prefix}_L${String(nextNo).padStart(2, '0')}`,
-      grade,
+      subject_code: subject,
+      grade: effectiveGrade,
       unit_no: 1,
       unit_title: 'หน่วยการเรียนรู้เพิ่มเติม',
       lesson_no: nextNo,
@@ -88,17 +94,33 @@ export function LessonManager() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <label className="text-sm font-bold text-slate-700">ระดับชั้น:</label>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-sm font-bold text-slate-700">รายวิชา:</label>
           <select
-            value={grade}
-            onChange={(e) => setGrade(e.target.value)}
+            value={subject}
+            onChange={(e) => setSubject(e.target.value as SubjectCode)}
             className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold"
           >
-            <option value="ม.1">ม.1</option>
-            <option value="ม.2">ม.2</option>
-            <option value="ม.3">ม.3</option>
+            {LMS_SUBJECTS.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.shortName}
+              </option>
+            ))}
           </select>
+          {subject === 'TECH' && (
+            <>
+              <label className="text-sm font-bold text-slate-700">ระดับชั้น:</label>
+              <select
+                value={grade}
+                onChange={(e) => setGrade(e.target.value)}
+                className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold"
+              >
+                <option value="ม.1">ม.1</option>
+                <option value="ม.2">ม.2</option>
+                <option value="ม.3">ม.3</option>
+              </select>
+            </>
+          )}
         </div>
         <button
           type="button"

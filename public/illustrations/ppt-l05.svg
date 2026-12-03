@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 410" font-family="Sarabun, 'TH SarabunPSK', sans-serif">
+  <defs>
+    <linearGradient id="goff_ppt-l05" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7c2d12"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="410" rx="24" fill="url(#goff_ppt-l05)"/>
+  <circle cx="740" cy="60" r="110" fill="#ffffff" fill-opacity="0.08"/>
+  <circle cx="70" cy="370" r="85" fill="#ffffff" fill-opacity="0.07"/>
+  <rect x="40" y="34" width="260" height="32" rx="16" fill="#ffffff" fill-opacity="0.22"/>
+  <text x="56" y="55" font-size="14" font-weight="700" fill="#ffffff">MS PowerPoint • แผนที่ 5</text>
+  <text x="40" y="106" font-size="27" font-weight="700" fill="#ffffff">Pitch Deck 3 นาที ฝังฟอนต์ & ส่งออก</text>
+  <text x="40" y="138" font-size="16" fill="#e2e8f0">เล่าเรื่องแบบมืออาชีพ ฝังฟอนต์กันเพี้ยน และส่งออก PDF/MP4</text>
+  
+    <g>
+      <rect x="40.0" y="175" width="228.0" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
+      <rect x="54.0" y="191" width="44" height="44" rx="12" fill="#7c2d12" fill-opacity="0.14"/>
+      <text x="76.0" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#7c2d12">🎤</text>
+      <text x="56.0" y="264" font-size="16" font-weight="700" fill="#0f172a">Pitch Deck 3 นาที</text>
+      <text x="56.0" y="292" font-size="13.5" fill="#475569">เปิดด้วยปัญหา → โชว์วิธีแก้ → หลัก</text>
+      <text x="56.0" y="314" font-size="13.5" fill="#475569">ฐาน → สรุปคุณค่า</text>
+      <text x="56.0" y="336" font-size="13.5" fill="#475569"></text>
+      <circle cx="154.0" cy="360" r="3.5" fill="#d97706" opacity="0.65"/>
+    </g>
+    <g>
+      <rect x="286.0" y="175" width="228.0" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
+      <rect x="300.0" y="191" width="44" height="44" rx="12" fill="#7c2d12" fill-opacity="0.14"/>
+      <text x="322.0" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#7c2d12">🔤</text>
+      <text x="302.0" y="264" font-size="16" font-weight="700" fill="#0f172a">Embed Fonts</text>
+      <text x="302.0" y="292" font-size="13.5" fill="#475569">ฝังฟอนต์ในไฟล์ .pptx และสำรองไฟล์ </text>
+      <text x="302.0" y="314" font-size="13.5" fill="#475569">PDF ทุกครั้ง</text>
+      <text x="302.0" y="336" font-size="13.5" fill="#475569"></text>
+      <circle cx="400.0" cy="360" r="3.5" fill="#d97706" opacity="0.65"/>
+    </g>
+    <g>
+      <rect x="532.0" y="175" width="228.0" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
+      <rect x="546.0" y="191" width="44" height="44" rx="12" fill="#7c2d12" fill-opacity="0.14"/>
+      <text x="568.0" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#7c2d12">🎥</text>
+      <text x="548.0" y="264" font-size="16" font-weight="700" fill="#0f172a">Export วิดีโอ</text>
+      <text x="548.0" y="292" font-size="13.5" fill="#475569">บันทึกเสียงบรรยายและส่งออกเป็นไฟล์</text>
+      <text x="548.0" y="314" font-size="13.5" fill="#475569">วิดีโอ MP4 ได้</text>
+      <text x="548.0" y="336" font-size="13.5" fill="#475569"></text>
+      <circle cx="646.0" cy="360" r="3.5" fill="#d97706" opacity="0.65"/>
+    </g>
+  <text x="277.0" y="280" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff">→</text><text x="523.0" y="280" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff">→</text>
+</svg>

@@ -56,6 +56,11 @@ function extractGrade(room: string): string {
   return m ? `ม.${m[1]}` : 'ม.1';
 }
 
+function matchesGradeFilter(itemGrade: string | null | undefined, studentGrade: string): boolean {
+  const g = (itemGrade || '').trim();
+  return g === studentGrade || g === 'ทุกระดับ' || g === 'ทั้งหมด';
+}
+
 function matchesRoomFilter(allowedRooms: string[] | null | undefined, studentRoom: string): boolean {
   if (!allowedRooms || allowedRooms.length === 0) return true;
   return allowedRooms.includes('ทั้งหมด') || allowedRooms.includes(studentRoom);
@@ -162,20 +167,20 @@ Deno.serve(async (req: Request) => {
 
   // 2. Student Dashboard payload
   if (action === 'student_dashboard') {
-    const [annRes, lessonRes, topicRes, attemptRes, wsRes, progRes, subRes, examRes, scoreRes] =
+    const [annRes, lessonRes, topicRes, attemptRes, wsRes, progRes, subRes, enrollRes, examRes, scoreRes] =
       await Promise.all([
         db
           .from('lms_announcements')
           .select('*')
           .eq('published', true)
-          .in('grade', ['ทั้งหมด', grade])
+          .in('grade', ['ทั้งหมด', 'ทุกระดับ', grade])
           .order('pinned', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(30),
         db
           .from('lms_lessons')
           .select('*')
-          .eq('grade', grade)
+          .in('grade', [grade, 'ทุกระดับ'])
           .eq('published', true)
           .order('unit_no', { ascending: true })
           .order('lesson_no', { ascending: true }),
@@ -184,12 +189,16 @@ Deno.serve(async (req: Request) => {
         db
           .from('lms_worksheets')
           .select('*')
-          .eq('grade', grade)
+          .in('grade', [grade, 'ทุกระดับ'])
           .eq('published', true)
           .order('id', { ascending: true }),
         db.from('lms_lesson_progress').select('*').eq('student_code', studentCode),
         db.from('lms_submissions').select('*').eq('student_code', studentCode),
-        db.from('exams').select('id, grade, category, order_no, title, approved').eq('grade', grade),
+        db.from('lms_student_courses').select('*').eq('student_code', studentCode),
+        db
+          .from('exams')
+          .select('id, grade, category, order_no, title, approved')
+          .in('grade', [grade, 'วิชา MS Word', 'วิชา MS Excel', 'วิชา MS PowerPoint']),
         db
           .from('scores')
           .select('exam_id, student_code, score, max_score, percentage, submitted_at')
@@ -213,9 +222,44 @@ Deno.serve(async (req: Request) => {
       worksheets,
       progress: progRes.data || [],
       submissions,
+      enrollments: enrollRes.data || [],
       exams: examRes.data || [],
       scores: scoreRes.data || [],
     });
+  }
+
+  // 2.5. Student Self-Enrollment into a Subject Course
+  if (action === 'enroll_course') {
+    const subjectCode = String(body.subjectCode || '').toUpperCase();
+    if (!['TECH', 'WORD', 'EXCEL', 'PPT'].includes(subjectCode)) {
+      return jsonResponse({ error: 'รหัสรายวิชาไม่ถูกต้อง' }, 400);
+    }
+    const { data: rosterRow } = await db
+      .from('students')
+      .select('title_prefix, name')
+      .eq('student_id', studentCode)
+      .maybeSingle();
+    const p = (rosterRow?.title_prefix || '').trim();
+    const n = (rosterRow?.name || '').trim();
+    const fullName = p && !n.startsWith(p) ? `${p}${n}` : n || studentCode;
+
+    const { data: enrolled, error } = await db
+      .from('lms_student_courses')
+      .upsert(
+        {
+          student_code: studentCode,
+          subject_code: subjectCode,
+          grade,
+          student_room: room,
+          student_name: fullName,
+        },
+        { onConflict: 'student_code,subject_code' }
+      )
+      .select('*')
+      .single();
+
+    if (error) return jsonResponse({ error: error.message }, 400);
+    return jsonResponse({ enrollment: enrolled });
   }
 
   // 3. Mark lesson studied
@@ -254,7 +298,7 @@ Deno.serve(async (req: Request) => {
     if (
       !parentLesson ||
       !parentLesson.published ||
-      parentLesson.grade !== grade ||
+      !matchesGradeFilter(parentLesson.grade, grade) ||
       !matchesRoomFilter(parentLesson.published_rooms, room)
     ) {
       return jsonResponse({ error: 'บทเรียนนี้ยังไม่เปิดให้ห้องของคุณเข้าถึง' }, 403);
@@ -368,7 +412,7 @@ Deno.serve(async (req: Request) => {
     if (
       !wsMeta ||
       !wsMeta.published ||
-      wsMeta.grade !== grade ||
+      !matchesGradeFilter(wsMeta.grade, grade) ||
       !matchesRoomFilter(wsMeta.published_rooms, room)
     ) {
       return jsonResponse({ error: 'ใบงานนี้ยังไม่เปิดให้ห้องของคุณเข้าถึง' }, 403);
@@ -433,7 +477,7 @@ Deno.serve(async (req: Request) => {
 
     if (wsErr || !ws) return jsonResponse({ error: 'ไม่พบใบงานนี้ในระบบ' }, 404);
 
-    if (!ws.published || ws.grade !== grade || !matchesRoomFilter(ws.published_rooms, room)) {
+    if (!ws.published || !matchesGradeFilter(ws.grade, grade) || !matchesRoomFilter(ws.published_rooms, room)) {
       return jsonResponse({ error: 'ใบงานนี้ยังไม่เปิดให้ห้องของคุณส่งงาน' }, 403);
     }
 
@@ -557,7 +601,7 @@ Deno.serve(async (req: Request) => {
     if (
       !wsMeta ||
       !wsMeta.published ||
-      wsMeta.grade !== grade ||
+      !matchesGradeFilter(wsMeta.grade, grade) ||
       !matchesRoomFilter(wsMeta.published_rooms, room)
     ) {
       return jsonResponse({ error: 'ไม่มีสิทธิ์อัปโหลดไฟล์สำหรับใบงานนี้' }, 403);

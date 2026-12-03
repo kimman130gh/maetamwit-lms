@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Paperclip, Pin, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase.ts';
+import { LMS_SUBJECTS, getSubjectMeta } from '../../lib/subjects.ts';
 import type { AnnouncementAttachment, LmsAnnouncement } from '../../types/lms.ts';
 
 export function AnnouncementsManager() {
   const [items, setItems] = useState<LmsAnnouncement[]>([]);
   const [title, setTitle] = useState('');
   const [bodyMd, setBodyMd] = useState('');
+  const [subjectCode, setSubjectCode] = useState('ALL');
   const [grade, setGrade] = useState('ม.1');
   const [roomsText, setRoomsText] = useState('ทั้งหมด');
   const [pinned, setPinned] = useState(false);
@@ -76,6 +78,7 @@ export function AnnouncementsManager() {
         .filter(Boolean);
       const { data: userRes } = await supabase.auth.getUser();
       const { error } = await supabase.from('lms_announcements').insert({
+        subject_code: subjectCode,
         grade,
         target_rooms: targetRooms.length ? targetRooms : ['ทั้งหมด'],
         title: title.trim(),
@@ -114,7 +117,19 @@ export function AnnouncementsManager() {
     <div className="space-y-6">
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
         <h2 className="text-base font-bold text-slate-900">สร้างประกาศ / โพสต์หน้าสตรีมใหม่</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-4">
+          <select
+            value={subjectCode}
+            onChange={(e) => setSubjectCode(e.target.value)}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="ALL">ทุกรายวิชา</option>
+            {LMS_SUBJECTS.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.shortName}
+              </option>
+            ))}
+          </select>
           <select
             value={grade}
             onChange={(e) => setGrade(e.target.value)}
@@ -228,6 +243,11 @@ export function AnnouncementsManager() {
           >
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-800">
+                  {item.subject_code && item.subject_code !== 'ALL'
+                    ? getSubjectMeta(item.subject_code).shortName
+                    : 'ทุกรายวิชา'}
+                </span>
                 <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
                   {item.grade} ({(item.target_rooms || []).join(', ')})
                 </span>

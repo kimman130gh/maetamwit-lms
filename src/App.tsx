@@ -208,10 +208,20 @@ export default function App() {
 
   return (
     <StudentDashboardPage
+      token={studentSession.token}
       student={studentSession.student}
       data={dashboard}
       loading={loadingDash}
       onRefresh={() => fetchDashboard(studentSession)}
+      onCourseEnrolled={(enrollment) => {
+        setDashboard((prev) => {
+          if (!prev) return prev;
+          const others = (prev.enrollments || []).filter(
+            (e) => e.subject_code !== enrollment.subject_code
+          );
+          return { ...prev, enrollments: [...others, enrollment] };
+        });
+      }}
       onOpenLesson={(l) => setActiveLesson(l)}
       onOpenStandaloneWorksheet={(w) => setActiveStandaloneWs(w)}
       onLogout={() => {

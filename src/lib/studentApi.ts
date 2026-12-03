@@ -4,6 +4,7 @@ import type {
   LmsAnnouncement,
   LmsLesson,
   LmsLessonTopic,
+  LmsStudentCourse,
   LmsSubmission,
   LmsTopicAttempt,
   LmsWorksheet,
@@ -71,6 +72,7 @@ export interface StudentDashboardPayload {
   worksheets: LmsWorksheet[];
   progress: Array<{ student_code: string; lesson_id: string; studied_at: string }>;
   submissions: LmsSubmission[];
+  enrollments?: LmsStudentCourse[];
   exams: ExamRef[];
   scores: ScoreLite[];
 }
@@ -91,6 +93,9 @@ export const studentApi = {
 
   dashboard: (token: string) =>
     callLmsApi<StudentDashboardPayload>('student_dashboard', {}, token),
+
+  enrollCourse: (token: string, subjectCode: string) =>
+    callLmsApi<{ enrollment: LmsStudentCourse }>('enroll_course', { subjectCode }, token),
 
   markStudied: (token: string, lessonId: string) =>
     callLmsApi<{ ok: boolean }>('mark_studied', { lessonId }, token),

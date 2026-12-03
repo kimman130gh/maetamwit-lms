@@ -53,6 +53,7 @@ export interface LmsTopicAttempt {
 
 export interface LmsLesson {
   id: string;
+  subject_code?: string;
   grade: GradeLevel;
   unit_no: number;
   unit_title: string;
@@ -128,6 +129,7 @@ export interface AiRubricResult {
 
 export interface LmsWorksheet {
   id: string;
+  subject_code?: string;
   grade: GradeLevel;
   lesson_id: string | null;
   title: string;
@@ -177,6 +179,7 @@ export interface AnnouncementAttachment {
 
 export interface LmsAnnouncement {
   id: string;
+  subject_code?: string;
   grade: string;
   target_rooms: string[];
   title: string;
@@ -202,8 +205,18 @@ export interface GradebookWeights {
   final: number;
 }
 
+export interface LmsStudentCourse {
+  student_code: string;
+  subject_code: string;
+  grade: string;
+  student_room: string;
+  student_name: string;
+  enrolled_at: string;
+}
+
 export interface GradebookConfig {
   id?: string;
+  subject_code?: string;
   grade: string;
   academic_year: string;
   term: string;
@@ -247,6 +260,7 @@ export interface StudentSession {
 
 export interface ExamRef {
   id: string;
+  grade?: string;
   category: string;
   order_no?: number;
   title?: string;

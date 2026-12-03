@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { LMS_SUBJECTS, type SubjectCode } from '../../lib/subjects.ts';
 import { supabase } from '../../lib/supabase.ts';
 import { gradeObjectiveAnswers } from '../../lib/worksheetGrading.ts';
 import type { LmsWorksheet, WorksheetBlock, WorksheetBlockType } from '../../types/lms.ts';
@@ -16,6 +17,7 @@ const BLOCK_TYPES: Array<{ type: WorksheetBlockType; label: string }> = [
 ];
 
 export function WorksheetBuilder() {
+  const [subject, setSubject] = useState<SubjectCode>('TECH');
   const [grade, setGrade] = useState('ม.1');
   const [worksheets, setWorksheets] = useState<LmsWorksheet[]>([]);
   const [selected, setSelected] = useState<LmsWorksheet | null>(null);
@@ -23,18 +25,21 @@ export function WorksheetBuilder() {
   const [rubricText, setRubricText] = useState('[]');
   const [msg, setMsg] = useState('');
 
+  const effectiveGrade = subject === 'TECH' ? grade : 'ทุกระดับ';
+
   const load = async () => {
     const { data } = await supabase
       .from('lms_worksheets')
       .select('*')
-      .eq('grade', grade)
+      .eq('subject_code', subject)
+      .eq('grade', effectiveGrade)
       .order('id', { ascending: true });
     setWorksheets((data || []) as LmsWorksheet[]);
   };
 
   useEffect(() => {
     load();
-  }, [grade]);
+  }, [subject, grade]);
 
   const openWorksheet = async (ws: LmsWorksheet) => {
     setSelected(ws);
@@ -49,10 +54,12 @@ export function WorksheetBuilder() {
   };
 
   const createExtraWorksheet = () => {
-    const id = `${grade.replace('ม.', 'M')}_EXTRA_${Date.now().toString().slice(-4)}`;
+    const prefix = subject === 'TECH' ? grade.replace('ม.', 'M') : subject;
+    const id = `${prefix}_EXTRA_${Date.now().toString().slice(-4)}`;
     setSelected({
       id,
-      grade,
+      subject_code: subject,
+      grade: effectiveGrade,
       lesson_id: null,
       title: 'ใบงานเสริมใหม่',
       instructions: 'พิมพ์คำตอบลงในช่องที่กำหนดให้ครบถ้วนแล้วกดส่ง',
@@ -165,16 +172,37 @@ export function WorksheetBuilder() {
   return (
     <div className="grid gap-5 lg:grid-cols-3">
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <select
-            value={grade}
-            onChange={(e) => setGrade(e.target.value)}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold"
-          >
-            <option value="ม.1">ม.1</option>
-            <option value="ม.2">ม.2</option>
-            <option value="ม.3">ม.3</option>
-          </select>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <select
+              value={subject}
+              onChange={(e) => {
+                setSubject(e.target.value as SubjectCode);
+                setSelected(null);
+              }}
+              className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+            >
+              {LMS_SUBJECTS.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.shortName}
+                </option>
+              ))}
+            </select>
+            {subject === 'TECH' && (
+              <select
+                value={grade}
+                onChange={(e) => {
+                  setGrade(e.target.value);
+                  setSelected(null);
+                }}
+                className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+              >
+                <option value="ม.1">ม.1</option>
+                <option value="ม.2">ม.2</option>
+                <option value="ม.3">ม.3</option>
+              </select>
+            )}
+          </div>
           <button
             type="button"
             onClick={createExtraWorksheet}

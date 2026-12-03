@@ -3,10 +3,12 @@ import { Download, Printer, Save, Settings } from 'lucide-react';
 import { PrintableGradebook } from '../../components/PrintableGradebook.tsx';
 import { buildHybridGradebook, exportGradebookCsv } from '../../lib/gradebook.ts';
 import { extractGradeFromText, extractRoomFromStudent } from '../../lib/roster.ts';
+import { getSubjectMeta, LMS_SUBJECTS, type SubjectCode } from '../../lib/subjects.ts';
 import { supabase } from '../../lib/supabase.ts';
 import type {
   ExamRef,
   GradebookConfig,
+  LmsStudentCourse,
   LmsSubmission,
   LmsWorksheet,
   ScoreLite,
@@ -35,12 +37,15 @@ const DEFAULT_CONFIG: GradebookConfig = {
 };
 
 export function GradebookView() {
+  const [subject, setSubject] = useState<SubjectCode>('TECH');
   const [grade, setGrade] = useState('ม.1');
   const [roomFilter, setRoomFilter] = useState('ทั้งหมด');
+  const [enrolledOnly, setEnrolledOnly] = useState(false);
   const [mode, setMode] = useState<'hybrid' | 'raw'>('hybrid');
   const [showSettings, setShowSettings] = useState(false);
 
   const [roster, setRoster] = useState<StudentRosterRow[]>([]);
+  const [enrollments, setEnrollments] = useState<LmsStudentCourse[]>([]);
   const [worksheets, setWorksheets] = useState<LmsWorksheet[]>([]);
   const [submissions, setSubmissions] = useState<LmsSubmission[]>([]);
   const [exams, setExams] = useState<ExamRef[]>([]);
@@ -48,19 +53,23 @@ export function GradebookView() {
   const [config, setConfig] = useState<GradebookConfig>(DEFAULT_CONFIG);
   const [msg, setMsg] = useState('');
 
+  const subjectMeta = getSubjectMeta(subject);
+
   const load = async () => {
+    const wsGrade = subject === 'TECH' ? grade : 'ทุกระดับ';
+    const examGrade = subjectMeta.examGradeKey || grade;
+
     const fetchAllPaged = async <T,>(
       table: 'scores' | 'lms_submissions',
-      columns: string
+      columns: string,
+      filterGrade?: string
     ): Promise<T[]> => {
       const pageSize = 1000;
       const acc: T[] = [];
       for (let from = 0; ; from += pageSize) {
-        const { data } = await supabase
-          .from(table)
-          .select(columns)
-          .eq('grade', grade)
-          .range(from, from + pageSize - 1);
+        let q = supabase.from(table).select(columns);
+        if (filterGrade) q = q.eq('grade', filterGrade);
+        const { data } = await q.range(from, from + pageSize - 1);
         const batch = (data || []) as T[];
         acc.push(...batch);
         if (batch.length < pageSize) break;
@@ -68,36 +77,59 @@ export function GradebookView() {
       return acc;
     };
 
-    const [rRes, wRes, allSubs, eRes, allScores, cRes] = await Promise.all([
+    const [rRes, enrollRes, wRes, allSubs, eRes, allScores, cRes] = await Promise.all([
       supabase
         .from('students')
         .select('id, student_id, title_prefix, name, classroom_id, grade_level, seat_number, status')
         .range(0, 2999),
-      supabase.from('lms_worksheets').select('*').eq('grade', grade).order('id', { ascending: true }),
-      fetchAllPaged<LmsSubmission>('lms_submissions', '*'),
+      supabase.from('lms_student_courses').select('*').eq('subject_code', subject).eq('grade', grade),
+      supabase
+        .from('lms_worksheets')
+        .select('*')
+        .eq('subject_code', subject)
+        .eq('grade', wsGrade)
+        .order('id', { ascending: true }),
+      fetchAllPaged<LmsSubmission>('lms_submissions', '*', grade),
       supabase
         .from('exams')
         .select('id, category, order_no, title, approved, question_count')
-        .eq('grade', grade)
+        .eq('grade', examGrade)
         .order('order_no'),
-      fetchAllPaged<ScoreLite>('scores', 'exam_id, student_code, score, max_score'),
-      supabase.from('lms_gradebook_configs').select('*').eq('grade', grade).limit(1).maybeSingle(),
+      fetchAllPaged<ScoreLite>('scores', 'exam_id, student_code, score, max_score', grade),
+      supabase
+        .from('lms_gradebook_configs')
+        .select('*')
+        .eq('grade', grade)
+        .eq('subject_code', subject)
+        .limit(1)
+        .maybeSingle(),
     ]);
 
     const gradeRoster = ((rRes.data || []) as StudentRosterRow[]).filter(
       (s) => extractGradeFromText(s.grade_level || s.classroom_id) === grade
     );
+    const wsList = (wRes.data || []) as LmsWorksheet[];
+    const wsIds = new Set(wsList.map((w) => w.id));
+
     setRoster(gradeRoster);
-    setWorksheets((wRes.data || []) as LmsWorksheet[]);
-    setSubmissions(allSubs);
+    setEnrollments((enrollRes.data || []) as LmsStudentCourse[]);
+    setWorksheets(wsList);
+    setSubmissions(allSubs.filter((s) => wsIds.has(s.worksheet_id)));
     setExams((eRes.data || []) as ExamRef[]);
     setScores(allScores);
-    setConfig((cRes.data as GradebookConfig) || { ...DEFAULT_CONFIG, grade });
+    setConfig(
+      (cRes.data as GradebookConfig) || {
+        ...DEFAULT_CONFIG,
+        grade,
+        subject_code: subject,
+        subject_name: `${subjectMeta.fullName} (${grade})`,
+      }
+    );
   };
 
   useEffect(() => {
     load();
-  }, [grade]);
+  }, [subject, grade]);
 
   const rooms = useMemo(() => {
     const set = new Set<string>();
@@ -108,13 +140,16 @@ export function GradebookView() {
     return ['ทั้งหมด', ...Array.from(set).sort((a, b) => a.localeCompare(b, 'th', { numeric: true }))];
   }, [roster]);
 
-  const filteredRoster = useMemo(
-    () =>
+  const enrolledCodes = useMemo(() => new Set(enrollments.map((e) => e.student_code)), [enrollments]);
+
+  const filteredRoster = useMemo(() => {
+    const byRoom =
       roomFilter === 'ทั้งหมด'
         ? roster
-        : roster.filter((s) => extractRoomFromStudent(s) === roomFilter),
-    [roster, roomFilter]
-  );
+        : roster.filter((s) => extractRoomFromStudent(s) === roomFilter);
+    if (!enrolledOnly || subject === 'TECH') return byRoom;
+    return byRoom.filter((s) => enrolledCodes.has(s.student_id));
+  }, [roster, roomFilter, enrolledOnly, subject, enrolledCodes]);
 
   const rows = useMemo(
     () =>
@@ -133,7 +168,10 @@ export function GradebookView() {
     setMsg('');
     const { error } = await supabase
       .from('lms_gradebook_configs')
-      .upsert({ ...config, grade, updated_at: new Date().toISOString() }, { onConflict: 'grade,academic_year,term' });
+      .upsert(
+        { ...config, grade, subject_code: subject, updated_at: new Date().toISOString() },
+        { onConflict: 'grade,subject_code,academic_year,term' }
+      );
     if (error) setMsg(`บันทึกตั้งค่าไม่สำเร็จ: ${error.message}`);
     else {
       setMsg('บันทึกสัดส่วนคะแนนและหัวกระดาษ ปพ.5 เรียบร้อยแล้ว');
@@ -165,6 +203,17 @@ export function GradebookView() {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
           <div className="flex flex-wrap items-center gap-2">
             <select
+              value={subject}
+              onChange={(e) => setSubject(e.target.value as SubjectCode)}
+              className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-semibold"
+            >
+              {LMS_SUBJECTS.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.shortName}
+                </option>
+              ))}
+            </select>
+            <select
               value={grade}
               onChange={(e) => {
                 setGrade(e.target.value);
@@ -187,6 +236,16 @@ export function GradebookView() {
                 </option>
               ))}
             </select>
+            {subject !== 'TECH' && (
+              <label className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-900">
+                <input
+                  type="checkbox"
+                  checked={enrolledOnly}
+                  onChange={(e) => setEnrolledOnly(e.target.checked)}
+                />
+                เฉพาะผู้ลงทะเบียนวิชานี้ ({enrollments.length} คน)
+              </label>
+            )}
             <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
               <button
                 type="button"

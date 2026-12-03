@@ -8,12 +8,16 @@ scripts/.env.worker
 scripts/generate_m1_assets.py
 scripts/generate_m2_assets.py
 scripts/generate_m3_assets.py
+scripts/generate_office_assets.py
 scripts/m1_seed_manifest.json
 scripts/m2_seed_manifest.json
 scripts/m3_seed_manifest.json
+scripts/office_seed_manifest.json
 supabase/seed_m1_keys.sql
 supabase/seed_m2_keys.sql
 supabase/seed_m3_keys.sql
+supabase/seed_office_keys.sql
+supabase/seed_office_exam_keys.sql
 .superpowers/
 __pycache__/
 *.pyc
