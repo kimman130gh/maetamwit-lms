@@ -2,14 +2,23 @@ import { useEffect, useMemo, useState } from 'react';
 import { Download, Printer, Save, Settings } from 'lucide-react';
 import { PrintableGradebook } from '../../components/PrintableGradebook.tsx';
 import { buildHybridGradebook, exportGradebookCsv } from '../../lib/gradebook.ts';
+import {
+  buildIndicatorSummary,
+  buildProgressMatrix,
+  exportIndicatorSummaryCsv,
+  type BubbleState,
+} from '../../lib/progressMatrix.ts';
 import { extractGradeFromText, extractRoomFromStudent } from '../../lib/roster.ts';
 import { getSubjectMeta, LMS_SUBJECTS, type SubjectCode } from '../../lib/subjects.ts';
 import { supabase } from '../../lib/supabase.ts';
 import type {
   ExamRef,
   GradebookConfig,
+  LmsLesson,
+  LmsLessonTopic,
   LmsStudentCourse,
   LmsSubmission,
+  LmsTopicAttempt,
   LmsWorksheet,
   ScoreLite,
   StudentRosterRow,
@@ -36,16 +45,27 @@ const DEFAULT_CONFIG: GradebookConfig = {
   teacher_name: 'นายนิรุด ไชยเกษม',
 };
 
+function bubbleClass(state: BubbleState): string {
+  if (state === 'passed') return 'bg-emerald-500 border-emerald-600 text-white';
+  if (state === 'pending') return 'bg-sky-500 border-sky-600 text-white';
+  if (state === 'attempted') return 'bg-amber-400 border-amber-500 text-amber-950';
+  if (state === 'revision') return 'bg-orange-500 border-orange-600 text-white';
+  return 'bg-slate-100 border-slate-300 text-slate-400';
+}
+
 export function GradebookView() {
   const [subject, setSubject] = useState<SubjectCode>('TECH');
   const [grade, setGrade] = useState('ม.1');
   const [roomFilter, setRoomFilter] = useState('ทั้งหมด');
   const [enrolledOnly, setEnrolledOnly] = useState(false);
-  const [mode, setMode] = useState<'hybrid' | 'raw'>('hybrid');
+  const [mode, setMode] = useState<'progress' | 'indicators' | 'hybrid' | 'raw'>('progress');
   const [showSettings, setShowSettings] = useState(false);
 
   const [roster, setRoster] = useState<StudentRosterRow[]>([]);
   const [enrollments, setEnrollments] = useState<LmsStudentCourse[]>([]);
+  const [lessons, setLessons] = useState<LmsLesson[]>([]);
+  const [topics, setTopics] = useState<LmsLessonTopic[]>([]);
+  const [topicAttempts, setTopicAttempts] = useState<LmsTopicAttempt[]>([]);
   const [worksheets, setWorksheets] = useState<LmsWorksheet[]>([]);
   const [submissions, setSubmissions] = useState<LmsSubmission[]>([]);
   const [exams, setExams] = useState<ExamRef[]>([]);
@@ -60,7 +80,7 @@ export function GradebookView() {
     const examGrade = subjectMeta.examGradeKey || grade;
 
     const fetchAllPaged = async <T,>(
-      table: 'scores' | 'lms_submissions',
+      table: 'scores' | 'lms_submissions' | 'lms_topic_attempts',
       columns: string,
       filterGrade?: string
     ): Promise<T[]> => {
@@ -77,42 +97,59 @@ export function GradebookView() {
       return acc;
     };
 
-    const [rRes, enrollRes, wRes, allSubs, eRes, allScores, cRes] = await Promise.all([
-      supabase
-        .from('students')
-        .select('id, student_id, title_prefix, name, classroom_id, grade_level, seat_number, status')
-        .range(0, 2999),
-      supabase.from('lms_student_courses').select('*').eq('subject_code', subject).eq('grade', grade),
-      supabase
-        .from('lms_worksheets')
-        .select('*')
-        .eq('subject_code', subject)
-        .eq('grade', wsGrade)
-        .order('id', { ascending: true }),
-      fetchAllPaged<LmsSubmission>('lms_submissions', '*', grade),
-      supabase
-        .from('exams')
-        .select('id, category, order_no, title, approved, question_count')
-        .eq('grade', examGrade)
-        .order('order_no'),
-      fetchAllPaged<ScoreLite>('scores', 'exam_id, student_code, score, max_score', grade),
-      supabase
-        .from('lms_gradebook_configs')
-        .select('*')
-        .eq('grade', grade)
-        .eq('subject_code', subject)
-        .limit(1)
-        .maybeSingle(),
-    ]);
+    const [rRes, enrollRes, lRes, tRes, allAttempts, wRes, allSubs, eRes, allScores, cRes] =
+      await Promise.all([
+        supabase
+          .from('students')
+          .select('id, student_id, title_prefix, name, classroom_id, grade_level, seat_number, status')
+          .range(0, 2999),
+        supabase.from('lms_student_courses').select('*').eq('subject_code', subject).eq('grade', grade),
+        supabase
+          .from('lms_lessons')
+          .select('*')
+          .eq('subject_code', subject)
+          .eq('grade', wsGrade)
+          .order('unit_no', { ascending: true })
+          .order('lesson_no', { ascending: true }),
+        supabase.from('lms_lesson_topics').select('*').order('topic_no', { ascending: true }),
+        fetchAllPaged<LmsTopicAttempt>('lms_topic_attempts', '*'),
+        supabase
+          .from('lms_worksheets')
+          .select('*')
+          .eq('subject_code', subject)
+          .eq('grade', wsGrade)
+          .order('id', { ascending: true }),
+        fetchAllPaged<LmsSubmission>('lms_submissions', '*', grade),
+        supabase
+          .from('exams')
+          .select('id, category, order_no, title, approved, question_count')
+          .eq('grade', examGrade)
+          .order('order_no'),
+        fetchAllPaged<ScoreLite>('scores', 'exam_id, student_code, score, max_score', grade),
+        supabase
+          .from('lms_gradebook_configs')
+          .select('*')
+          .eq('grade', grade)
+          .eq('subject_code', subject)
+          .limit(1)
+          .maybeSingle(),
+      ]);
 
     const gradeRoster = ((rRes.data || []) as StudentRosterRow[]).filter(
       (s) => extractGradeFromText(s.grade_level || s.classroom_id) === grade
     );
+    const lessonList = (lRes.data || []) as LmsLesson[];
+    const lessonIds = new Set(lessonList.map((l) => l.id));
+    const topicList = ((tRes.data || []) as LmsLessonTopic[]).filter((t) => lessonIds.has(t.lesson_id));
+    const topicIds = new Set(topicList.map((t) => t.id));
     const wsList = (wRes.data || []) as LmsWorksheet[];
     const wsIds = new Set(wsList.map((w) => w.id));
 
     setRoster(gradeRoster);
     setEnrollments((enrollRes.data || []) as LmsStudentCourse[]);
+    setLessons(lessonList);
+    setTopics(topicList);
+    setTopicAttempts(allAttempts.filter((a) => topicIds.has(a.topic_id)));
     setWorksheets(wsList);
     setSubmissions(allSubs.filter((s) => wsIds.has(s.worksheet_id)));
     setExams((eRes.data || []) as ExamRef[]);
@@ -164,6 +201,34 @@ export function GradebookView() {
     [filteredRoster, worksheets, submissions, exams, scores, config]
   );
 
+  const progressRows = useMemo(
+    () =>
+      buildProgressMatrix({
+        lessons,
+        topics,
+        topicAttempts,
+        worksheets,
+        submissions,
+        scores,
+        gradebookRows: rows,
+      }),
+    [lessons, topics, topicAttempts, worksheets, submissions, scores, rows]
+  );
+
+  const indicatorSummary = useMemo(
+    () =>
+      buildIndicatorSummary({
+        lessons,
+        topics,
+        topicAttempts,
+        worksheets,
+        submissions,
+        scores,
+        gradebookRows: rows,
+      }),
+    [lessons, topics, topicAttempts, worksheets, submissions, scores, rows]
+  );
+
   const saveConfig = async () => {
     setMsg('');
     const { error } = await supabase
@@ -180,12 +245,18 @@ export function GradebookView() {
   };
 
   const handleDownloadCsv = () => {
-    const csv = exportGradebookCsv(rows, { grade, room: roomFilter, worksheets });
+    const csv =
+      mode === 'indicators'
+        ? exportIndicatorSummaryCsv(indicatorSummary)
+        : exportGradebookCsv(rows, { grade, room: roomFilter, worksheets });
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `gradebook_${grade}_${roomFilter}.csv`;
+    a.download =
+      mode === 'indicators'
+        ? `indicators_${subject}_${grade}_${roomFilter}.csv`
+        : `gradebook_${subject}_${grade}_${roomFilter}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -246,7 +317,21 @@ export function GradebookView() {
                 เฉพาะผู้ลงทะเบียนวิชานี้ ({enrollments.length} คน)
               </label>
             )}
-            <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+            <div className="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setMode('progress')}
+                className={`rounded-lg px-3 py-1 ${mode === 'progress' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'}`}
+              >
+                ความคืบหน้า (Code.org)
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('indicators')}
+                className={`rounded-lg px-3 py-1 ${mode === 'indicators' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}`}
+              >
+                สรุปแยกตัวชี้วัด + เกรด
+              </button>
               <button
                 type="button"
                 onClick={() => setMode('hybrid')}
@@ -355,6 +440,169 @@ export function GradebookView() {
           </div>
         )}
 
+        {mode === 'progress' && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-[11px] font-semibold text-slate-700">
+              <span className="font-bold text-slate-900">สัญลักษณ์สถานะ (ชี้เมาส์ที่วงกลมเพื่อดูคะแนนรายด่าน):</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-3 w-3 rounded-full border border-emerald-600 bg-emerald-500" />
+                ผ่านด่าน / อนุมัติแล้ว
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-3 w-3 rounded-full border border-sky-600 bg-sky-500" />
+                ส่งใบงานแล้ว (รอตรวจ/AI)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-3 w-3 rounded-full border border-amber-500 bg-amber-400" />
+                กำลังเรียน / ยังไม่ผ่านเกณฑ์
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-3 w-3 rounded-full border border-orange-600 bg-orange-500" />
+                ส่งกลับแก้ไข
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-3 w-3 rounded-full border border-slate-300 bg-slate-100" />
+                ยังไม่เริ่ม
+              </span>
+              <span className="ml-auto text-slate-500">ลำดับในแต่ละแผน: Pre • T1 • T2 • ใบงาน • Post</span>
+            </div>
+
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+              <table className="w-full min-w-[920px] text-left text-xs">
+                <thead className="bg-slate-100 font-bold text-slate-700">
+                  <tr>
+                    <th className="px-3 py-3">รหัส</th>
+                    <th className="px-3 py-3">ห้อง</th>
+                    <th className="px-3 py-3">ชื่อ-นามสกุล</th>
+                    <th className="px-3 py-3 text-center">ความคืบหน้า</th>
+                    {lessons.map((l) => (
+                      <th key={l.id} title={l.title} className="px-2 py-3 text-center whitespace-nowrap">
+                        แผน {l.lesson_no}
+                      </th>
+                    ))}
+                    <th className="px-3 py-3 text-center">เกรด</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {progressRows.map((r) => (
+                    <tr key={r.studentCode} className="hover:bg-slate-50">
+                      <td className="px-3 py-2.5 font-mono">{r.studentCode}</td>
+                      <td className="px-3 py-2.5">{r.room}</td>
+                      <td className="px-3 py-2.5 font-medium text-slate-900 whitespace-nowrap">{r.fullName}</td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex items-center gap-2 min-w-[110px]">
+                          <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+                            <div
+                              className="h-full rounded-full bg-emerald-500 transition-all"
+                              style={{ width: `${r.progressPct}%` }}
+                            />
+                          </div>
+                          <span className="w-9 text-right font-bold text-slate-700">{r.progressPct}%</span>
+                        </div>
+                      </td>
+                      {r.cells.map((cell) => (
+                        <td key={cell.lessonId} className="px-2 py-2.5">
+                          <div className="flex items-center justify-center gap-1">
+                            <span
+                              title={`${cell.title}\n${cell.pre.label}`}
+                              className={`inline-flex h-5 w-5 items-center justify-center rounded-full border text-[9px] font-bold ${bubbleClass(cell.pre.state)}`}
+                            >
+                              P
+                            </span>
+                            {cell.topics.map((t) => (
+                              <span
+                                key={t.topicId}
+                                title={`${cell.title}\n${t.label}`}
+                                className={`inline-flex h-5 w-5 items-center justify-center rounded-full border text-[9px] font-bold ${bubbleClass(t.state)}`}
+                              >
+                                {t.topicNo}
+                              </span>
+                            ))}
+                            <span
+                              title={`${cell.title}\n${cell.worksheet.label}`}
+                              className={`inline-flex h-5 w-5 items-center justify-center rounded-md border text-[9px] font-bold ${bubbleClass(cell.worksheet.state)}`}
+                            >
+                              W
+                            </span>
+                            <span
+                              title={`${cell.title}\n${cell.post.label}`}
+                              className={`inline-flex h-5 w-5 items-center justify-center rounded-full border text-[9px] font-bold ${bubbleClass(cell.post.state)}`}
+                            >
+                              ✓
+                            </span>
+                          </div>
+                        </td>
+                      ))}
+                      <td className="px-3 py-2.5 text-center font-extrabold text-blue-800">{r.thaiGrade}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {mode === 'indicators' && (
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+            <table className="w-full min-w-[820px] text-left text-xs">
+              <thead className="bg-indigo-50 font-bold text-indigo-950">
+                <tr>
+                  <th className="px-3 py-3">รหัส</th>
+                  <th className="px-3 py-3">ห้อง</th>
+                  <th className="px-3 py-3">ชื่อ-นามสกุล</th>
+                  {indicatorSummary.indicatorCodes.map((ind) => (
+                    <th key={ind} className="px-2 py-3 text-center whitespace-nowrap">
+                      {ind}
+                    </th>
+                  ))}
+                  <th className="px-3 py-3 text-center whitespace-nowrap">ผ่านตัวชี้วัด</th>
+                  <th className="px-3 py-3 text-center">รวม 100</th>
+                  <th className="px-3 py-3 text-center">เกรด</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {indicatorSummary.rows.map((r) => (
+                  <tr key={r.studentCode} className="hover:bg-slate-50">
+                    <td className="px-3 py-2.5 font-mono">{r.studentCode}</td>
+                    <td className="px-3 py-2.5">{r.room}</td>
+                    <td className="px-3 py-2.5 font-medium text-slate-900 whitespace-nowrap">{r.fullName}</td>
+                    {indicatorSummary.indicatorCodes.map((ind) => {
+                      const c = r.indicators[ind];
+                      return (
+                        <td
+                          key={ind}
+                          title={c ? `${ind}: ${c.earned}/${c.max} คะแนน` : ''}
+                          className="px-2 py-2.5 text-center"
+                        >
+                          {c?.pct == null ? (
+                            <span className="text-slate-300">-</span>
+                          ) : (
+                            <span
+                              className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                c.passed
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-rose-100 text-rose-700'
+                              }`}
+                            >
+                              {c.pct}%
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td className="px-3 py-2.5 text-center font-bold text-indigo-700">
+                      {r.passedCount}/{r.totalIndicators}
+                    </td>
+                    <td className="px-3 py-2.5 text-center font-bold text-slate-900">{r.weightedTotal}</td>
+                    <td className="px-3 py-2.5 text-center font-extrabold text-blue-800">{r.thaiGrade}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {(mode === 'hybrid' || mode === 'raw') && (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
           <table className="w-full min-w-[780px] text-left text-xs">
             <thead className="bg-slate-100 font-bold text-slate-700">
@@ -425,6 +673,7 @@ export function GradebookView() {
             </tbody>
           </table>
         </div>
+        )}
       </div>
 
       <PrintableGradebook
