@@ -50,6 +50,26 @@ export function StudentLessonPage({
     [data.topicAttempts]
   );
 
+  const allReferences = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ title: string; url: string; provider: string; description?: string; scope: string }> = [];
+    for (const r of lesson.resources_json || []) {
+      if (r.url && !seen.has(r.url)) {
+        seen.add(r.url);
+        list.push({ ...r, scope: 'ภาพรวมบทเรียน' });
+      }
+    }
+    for (const t of topics) {
+      for (const r of t.resources_json || []) {
+        if (r.url && !seen.has(r.url)) {
+          seen.add(r.url);
+          list.push({ ...r, scope: `หัวข้อที่ ${t.topic_no}` });
+        }
+      }
+    }
+    return list;
+  }, [lesson.resources_json, topics]);
+
   const worksheet = useMemo(
     () => data.worksheets.find((w) => w.lesson_id === lesson.id) || null,
     [data.worksheets, lesson.id]
@@ -326,6 +346,45 @@ export function StudentLessonPage({
                 )}
               </div>
             </div>
+          )}
+
+          {/* Bottom Page References Footer (shown on every step of the lesson) */}
+          {allReferences.length > 0 && (
+            <footer className="rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+                <h3 className="text-sm font-bold text-slate-900">
+                  📚 แหล่งอ้างอิงเนื้อหาและสื่อเรียนรู้ตรงบท ({allReferences.length} รายการ)
+                </h3>
+                <span className="text-[11px] font-medium text-slate-500">
+                  อ้างอิงหลักสูตร สสวท. / Microsoft / แหล่งเรียนรู้มาตรฐาน
+                </span>
+              </div>
+              <ol className="mt-3 space-y-2 text-xs text-slate-700 list-decimal pl-5">
+                {allReferences.map((ref) => (
+                  <li key={ref.url} className="leading-relaxed">
+                    <span className="font-semibold text-slate-900">{ref.provider}</span>
+                    {' — '}
+                    <a
+                      href={ref.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-blue-900"
+                    >
+                      {ref.title}
+                    </a>
+                    <span className="ml-1.5 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                      {ref.scope}
+                    </span>
+                    {ref.description && (
+                      <span className="block text-[11px] text-slate-500">{ref.description}</span>
+                    )}
+                    <span className="block break-all font-mono text-[10px] text-slate-400">
+                      {ref.url}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </footer>
           )}
         </main>
       </div>
