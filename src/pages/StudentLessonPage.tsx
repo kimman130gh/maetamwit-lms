@@ -91,15 +91,20 @@ export function StudentLessonPage({
   const preScore = bestScore(lesson.pre_exam_id);
   const postScore = bestScore(lesson.post_exam_id);
 
+  const isTeacherPreviewAccount = ['99001', '99002', '99003'].includes(student.studentCode);
+
   // Mastery Gate logic: Topic 1 always unlocked; Topic N unlocks when Topic N-1 passed >= 4/5
+  // Teacher preview accounts (99001-99003) unlock all tabs for effortless curriculum inspection.
   const isTopicUnlocked = (idx: number): boolean => {
-    if (idx === 0) return true;
+    if (isTeacherPreviewAccount || idx === 0) return true;
     const prevTopic = topics[idx - 1];
     return Boolean(prevTopic && attemptMap.get(prevTopic.id)?.passed);
   };
 
   const allTopicsPassed =
-    topics.length === 0 || topics.every((t) => Boolean(attemptMap.get(t.id)?.passed));
+    isTeacherPreviewAccount ||
+    topics.length === 0 ||
+    topics.every((t) => Boolean(attemptMap.get(t.id)?.passed));
 
   const worksheetSubmitted = Boolean(
     submission &&
@@ -107,7 +112,8 @@ export function StudentLessonPage({
   );
 
   const postUnlocked =
-    allTopicsPassed && (!lesson.require_worksheet_for_post || worksheetSubmitted);
+    isTeacherPreviewAccount ||
+    (allTopicsPassed && (!lesson.require_worksheet_for_post || worksheetSubmitted));
 
   const [activeStep, setActiveStep] = useState<string>('pre');
 
