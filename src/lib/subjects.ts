@@ -23,6 +23,8 @@ export const LMS_SUBJECTS: SubjectMeta[] = [
     lessonGradeFilter: 'student_grade',
     accentClass: 'from-blue-900 to-indigo-800',
     badgeText: 'วิชาหลักตามระดับชั้น',
+    extraUrl: 'https://kimman130gh.github.io/thai-typing-practice/',
+    extraLabel: '⌨️ เปิดเว็บฝึกพิมพ์สัมผัส & มินิเกม 3 เกม',
   },
   {
     code: 'WORD',
