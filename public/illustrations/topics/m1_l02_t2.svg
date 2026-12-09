@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 310" role="img" aria-label="หัวข้อที่ 2 : สัญลักษณ์ผังงาน (Flowchart) 4 รูปทรงพื้นฐาน">
+  <defs>
+    <linearGradient id="bg-M1_L02_T2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5f3ff"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="hdr-M1_L02_T2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#6d28d9"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <rect width="840" height="310" rx="20" fill="url(#bg-M1_L02_T2)" stroke="#8b5cf6" stroke-width="2"/>
+  <rect x="0" y="0" width="840" height="148" rx="20" fill="url(#hdr-M1_L02_T2)"/>
+  <rect x="0" y="120" width="840" height="28" fill="url(#hdr-M1_L02_T2)"/>
+  <circle cx="785" cy="48" r="70" fill="#ffffff" opacity="0.10"/>
+  <circle cx="730" cy="120" r="46" fill="#ffffff" opacity="0.08"/>
+
+  <rect x="46" y="24" width="430" height="28" rx="14" fill="#ffffff" opacity="0.22"/>
+  <text x="64" y="43" fill="#ffffff" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="15" font-weight="700">TECH • ม.1 • หน่วยที่ 1 • แผน 2 • หัวข้อ 2</text>
+  <rect x="592" y="24" width="202" height="28" rx="14" fill="#ffffff" opacity="0.92"/>
+  <text x="693" y="43" text-anchor="middle" fill="#6d28d9" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="13" font-weight="700">ผังงานตรรกะและการตัดสินใจ</text>
+
+  <text x="46" y="92" fill="#ffffff" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="25" font-weight="800">หัวข้อที่ 2 : สัญลักษณ์ผังงาน (Flowchart) 4</text>
+  <text x="46" y="124" fill="#f8fafc" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="22" font-weight="700">รูปทรงพื้นฐาน</text>
+
+  <g font-family="'TH SarabunPSK', 'Sarabun', sans-serif">
+    
+  <g transform="translate(46, 174)">
+    <rect x="0" y="26" width="160" height="52" rx="26" fill="#ffffff" stroke="#8b5cf6" stroke-width="2.5"/>
+    <text x="80" y="57" text-anchor="middle" fill="#4c1d95" font-size="14" font-weight="700">รับข้อมูลเงื่อนไข</text>
+    <line x1="160" y1="52" x2="218" y2="52" stroke="#6d28d9" stroke-width="3"/>
+    <polygon points="310,6 402,52 310,98 218,52" fill="#ffffff" stroke="#6d28d9" stroke-width="2.5"/>
+    <text x="310" y="48" text-anchor="middle" fill="#4c1d95" font-size="13" font-weight="700">เงื่อนไข</text>
+    <text x="310" y="66" text-anchor="middle" fill="#6d28d9" font-size="12" font-weight="700">If / Boolean?</text>
+    <path d="M402 52 L456 26" stroke="#10b981" stroke-width="3"/>
+    <path d="M402 52 L456 78" stroke="#ef4444" stroke-width="3"/>
+    <rect x="458" y="4" width="280" height="40" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+    <text x="598" y="29" text-anchor="middle" fill="#065f46" font-size="13" font-weight="700">จริง (TRUE) → ดำเนินการตามเงื่อนไข</text>
+    <rect x="458" y="60" width="280" height="40" rx="10" fill="#fef2f2" stroke="#ef4444" stroke-width="2"/>
+    <text x="598" y="85" text-anchor="middle" fill="#991b1b" font-size="13" font-weight="700">เท็จ (FALSE) → ทางเลือกสำรอง (Else)</text>
+  </g>
+  </g>
+</svg>

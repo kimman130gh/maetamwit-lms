@@ -10,7 +10,7 @@
   <circle cx="70" cy="370" r="85" fill="#ffffff" fill-opacity="0.07"/>
   <rect x="40" y="34" width="235" height="32" rx="16" fill="#ffffff" fill-opacity="0.22"/>
   <text x="56" y="55" font-size="14" font-weight="700" fill="#ffffff">ม.3 แผนที่ 6 • ว 4.2 ม.3/2</text>
-  <text x="40" y="106" font-size="27" font-weight="700" fill="#ffffff">สนุกคิดกับตารางคำนวณ Excel บันทึก & ค่าเฉลี่ย</text>
+  <text x="40" y="106" font-size="27" font-weight="700" fill="#ffffff">สนุกคิดกับตารางคำนวณ Excel บันทึก &amp; ค่าเฉลี่ย</text>
   <text x="40" y="138" font-size="16" fill="#e2e8f0">จัดโครงสร้างข้อมูลและใช้สูตร SUM, AVERAGE, MAX, MIN, COUNT, IF ประมวลผล</text>
   
     <g>

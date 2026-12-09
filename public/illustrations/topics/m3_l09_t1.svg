@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 310" role="img" aria-label="หัวข้อที่ 1 : การประกอบกล่องต้นแบบอย่างปลอดภัยและการวางแผนทดสอบ">
+  <defs>
+    <linearGradient id="bg-M3_L09_T1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f0fdfa"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="hdr-M3_L09_T1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#14b8a6"/>
+    </linearGradient>
+  </defs>
+  <rect width="840" height="310" rx="20" fill="url(#bg-M3_L09_T1)" stroke="#14b8a6" stroke-width="2"/>
+  <rect x="0" y="0" width="840" height="148" rx="20" fill="url(#hdr-M3_L09_T1)"/>
+  <rect x="0" y="120" width="840" height="28" fill="url(#hdr-M3_L09_T1)"/>
+  <circle cx="785" cy="48" r="70" fill="#ffffff" opacity="0.10"/>
+  <circle cx="730" cy="120" r="46" fill="#ffffff" opacity="0.08"/>
+
+  <rect x="46" y="24" width="430" height="28" rx="14" fill="#ffffff" opacity="0.22"/>
+  <text x="64" y="43" fill="#ffffff" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="15" font-weight="700">TECH • ม.3 • หน่วยที่ 5 • แผน 9 • หัวข้อ 1</text>
+  <rect x="592" y="24" width="202" height="28" rx="14" fill="#ffffff" opacity="0.92"/>
+  <text x="693" y="43" text-anchor="middle" fill="#0f766e" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="13" font-weight="700">แผนผังกลไกและวิศวกรรม</text>
+
+  <text x="46" y="92" fill="#ffffff" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="25" font-weight="800">หัวข้อที่ 1 :</text>
+  <text x="46" y="124" fill="#f8fafc" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="22" font-weight="700">การประกอบกล่องต้นแบบอย่างปลอดภัยและการวางแผนทดสอบ</text>
+
+  <g font-family="'TH SarabunPSK', 'Sarabun', sans-serif">
+    
+  <g transform="translate(46, 178)">
+    <rect x="0" y="0" width="215" height="96" rx="14" fill="#ffffff" stroke="#14b8a6" stroke-width="2.5"/>
+    <circle cx="28" cy="30" r="14" fill="#14b8a6"/><text x="28" y="35" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">1</text>
+    <text x="52" y="35" fill="#134e4a" font-size="14" font-weight="700">ระบุปัญหาและออกแบบ</text>
+    <rect x="16" y="54" width="183" height="26" rx="8" fill="#f0fdfa"/>
+    <text x="107" y="71" text-anchor="middle" fill="#0f766e" font-size="12" font-weight="600">ขั้นที่ 1 • โครงสร้างหลัก</text>
+
+    <path d="M222 48 L254 48" stroke="#0f766e" stroke-width="3" stroke-linecap="round"/>
+    <polygon points="258,48 248,41 248,55" fill="#0f766e"/>
+
+    <rect x="262" y="0" width="215" height="96" rx="14" fill="#ffffff" stroke="#14b8a6" stroke-width="2.5"/>
+    <circle cx="290" cy="30" r="14" fill="#0f766e"/><text x="290" y="35" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">2</text>
+    <text x="314" y="35" fill="#134e4a" font-size="14" font-weight="700">กลไก / วัสดุ / สร้างต้นแบบ</text>
+    <rect x="278" y="54" width="183" height="26" rx="8" fill="#f0fdfa"/>
+    <text x="369" y="71" text-anchor="middle" fill="#0f766e" font-size="12" font-weight="600">ขั้นที่ 2 • ลงมือปฏิบัติ</text>
+
+    <path d="M484 48 L516 48" stroke="#0f766e" stroke-width="3" stroke-linecap="round"/>
+    <polygon points="520,48 510,41 510,55" fill="#0f766e"/>
+
+    <rect x="524" y="0" width="215" height="96" rx="14" fill="#ffffff" stroke="#14b8a6" stroke-width="2.5"/>
+    <circle cx="552" cy="30" r="14" fill="#10b981"/><text x="552" y="35" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">3</text>
+    <text x="576" y="35" fill="#134e4a" font-size="14" font-weight="700">ทดสอบและปรับปรุง (Iterate)</text>
+    <rect x="540" y="54" width="183" height="26" rx="8" fill="#ecfdf5"/>
+    <text x="631" y="71" text-anchor="middle" fill="#047857" font-size="12" font-weight="600">ขั้นที่ 3 • ผลลัพธ์ตรวจสอบได้</text>
+  </g>
+  </g>
+</svg>

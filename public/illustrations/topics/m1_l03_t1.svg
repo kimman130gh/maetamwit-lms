@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 310" role="img" aria-label="หัวข้อที่ 1 : โครงสร้างลำดับคำสั่ง (Sequence) ในเขาวงกต">
+  <defs>
+    <linearGradient id="bg-M1_L03_T1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fdf2f8"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="hdr-M1_L03_T1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#be185d"/>
+      <stop offset="100%" stop-color="#ec4899"/>
+    </linearGradient>
+  </defs>
+  <rect width="840" height="310" rx="20" fill="url(#bg-M1_L03_T1)" stroke="#ec4899" stroke-width="2"/>
+  <rect x="0" y="0" width="840" height="148" rx="20" fill="url(#hdr-M1_L03_T1)"/>
+  <rect x="0" y="120" width="840" height="28" fill="url(#hdr-M1_L03_T1)"/>
+  <circle cx="785" cy="48" r="70" fill="#ffffff" opacity="0.10"/>
+  <circle cx="730" cy="120" r="46" fill="#ffffff" opacity="0.08"/>
+
+  <rect x="46" y="24" width="430" height="28" rx="14" fill="#ffffff" opacity="0.22"/>
+  <text x="64" y="43" fill="#ffffff" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="15" font-weight="700">TECH • ม.1 • หน่วยที่ 2 • แผน 3 • หัวข้อ 1</text>
+  <rect x="592" y="24" width="202" height="28" rx="14" fill="#ffffff" opacity="0.92"/>
+  <text x="693" y="43" text-anchor="middle" fill="#be185d" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="13" font-weight="700">ผังโครงสร้างวนซ้ำและตัวแปร</text>
+
+  <text x="46" y="92" fill="#ffffff" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="25" font-weight="800">หัวข้อที่ 1 : โครงสร้างลำดับคำสั่ง (Sequence)</text>
+  <text x="46" y="124" fill="#f8fafc" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="22" font-weight="700">ในเขาวงกต</text>
+
+  <g font-family="'TH SarabunPSK', 'Sarabun', sans-serif">
+    
+  <g transform="translate(46, 174)">
+    <rect x="0" y="0" width="234" height="102" rx="14" fill="#ffffff" stroke="#ec4899" stroke-width="2.2"/>
+    <rect x="0" y="0" width="234" height="10" rx="5" fill="#ec4899"/>
+    <text x="18" y="42" fill="#831843" font-size="14" font-weight="700">① กำหนดค่าเริ่มต้น</text>
+    <text x="18" y="68" fill="#475569" font-size="12">แนวคิดหลักและโครงสร้าง</text>
+    <text x="18" y="88" fill="#be185d" font-size="11" font-weight="700">พร้อมฝึกปฏิบัติจริงในห้องทดลอง</text>
+
+    <rect x="252" y="0" width="234" height="102" rx="14" fill="#ffffff" stroke="#ec4899" stroke-width="2.2"/>
+    <rect x="252" y="0" width="234" height="10" rx="5" fill="#be185d"/>
+    <text x="270" y="42" fill="#831843" font-size="14" font-weight="700">② ทำซ้ำคำสั่ง (Repeat / While)</text>
+    <text x="270" y="68" fill="#475569" font-size="12">ประยุกต์แก้โจทย์สถานการณ์จริง</text>
+    <text x="270" y="88" fill="#be185d" font-size="11" font-weight="700">สื่อวิดีโอ + เว็บจำลองตรงบท</text>
+
+    <rect x="504" y="0" width="234" height="102" rx="14" fill="#ffffff" stroke="#10b981" stroke-width="2.2"/>
+    <rect x="504" y="0" width="234" height="10" rx="5" fill="#10b981"/>
+    <text x="522" y="42" fill="#831843" font-size="14" font-weight="700">③ ประหยัดโค้ด &amp; อัปเดตตัวแปร</text>
+    <text x="522" y="68" fill="#475569" font-size="12">ตรวจสอบผลและสรุปความรู้</text>
+    <text x="522" y="88" fill="#047857" font-size="11" font-weight="700">พิชิตด่าน 4/5 &amp; ใบงานไร้กระดาษ</text>
+  </g>
+  </g>
+</svg>

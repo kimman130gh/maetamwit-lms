@@ -8,6 +8,7 @@ import {
   Lock,
   Sparkles,
 } from 'lucide-react';
+import { InteractiveTopicLab } from '../components/InteractiveTopicLab.tsx';
 import { MarkdownBlock } from '../components/MarkdownBlock.tsx';
 import { PrintableWorksheet } from '../components/PrintableWorksheet.tsx';
 import { ResourceCards } from '../components/ResourceCards.tsx';
@@ -130,8 +131,13 @@ export function StudentLessonPage({
               <ArrowLeft className="h-4 w-4" /> กลับหน้าหลัก
             </button>
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-blue-700">
-                แผนการสอนที่ {lesson.lesson_no} • {lesson.indicators}
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-blue-700">
+                <span>แผนการสอนที่ {lesson.lesson_no} • {lesson.indicators}</span>
+                {isTeacherPreviewAccount && (
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                    👁️ โหมดตรวจงานครู (ปลดล็อกทุกหัวข้อ)
+                  </span>
+                )}
               </div>
               <h1 className="truncate text-base font-bold text-slate-900">{lesson.title}</h1>
             </div>
@@ -289,6 +295,7 @@ export function StudentLessonPage({
                     />
                   )}
                   <MarkdownBlock content={topic.content_md} />
+                  <InteractiveTopicLab topicId={topic.id} topicTitle={topic.title} />
                   <ResourceCards resources={topic.resources_json || []} />
                 </div>
 

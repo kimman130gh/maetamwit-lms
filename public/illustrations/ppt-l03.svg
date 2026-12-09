@@ -10,7 +10,7 @@
   <circle cx="70" cy="370" r="85" fill="#ffffff" fill-opacity="0.07"/>
   <rect x="40" y="34" width="260" height="32" rx="16" fill="#ffffff" fill-opacity="0.22"/>
   <text x="56" y="55" font-size="14" font-weight="700" fill="#ffffff">MS PowerPoint • แผนที่ 3</text>
-  <text x="40" y="106" font-size="27" font-weight="700" fill="#ffffff">Transition, Animation & Morph ลื่นไหล</text>
+  <text x="40" y="106" font-size="27" font-weight="700" fill="#ffffff">Transition, Animation &amp; Morph ลื่นไหล</text>
   <text x="40" y="138" font-size="16" fill="#e2e8f0">แยก Transition กับ Animation และใช้เอฟเฟกต์อย่างพอเหมาะ</text>
   
     <g>

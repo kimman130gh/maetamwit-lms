@@ -17,7 +17,7 @@
       <rect x="40.0" y="175" width="228.0" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
       <rect x="54.0" y="191" width="44" height="44" rx="12" fill="#1e293b" fill-opacity="0.14"/>
       <text x="76.0" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#1e293b">📡</text>
-      <text x="56.0" y="264" font-size="16" font-weight="700" fill="#0f172a">เครือข่าย & Wi-Fi</text>
+      <text x="56.0" y="264" font-size="16" font-weight="700" fill="#0f172a">เครือข่าย &amp; Wi-Fi</text>
       <text x="56.0" y="292" font-size="13.5" fill="#475569">อุปกรณ์เชื่อมต่ออินเทอร์เน็ตผ่าน R</text>
       <text x="56.0" y="314" font-size="13.5" fill="#475569">outer และ IP Address</text>
       <text x="56.0" y="336" font-size="13.5" fill="#475569"></text>

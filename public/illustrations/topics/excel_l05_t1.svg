@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 310" role="img" aria-label="หัวข้อที่ 1 : โครงสร้างตารางบัญชีรายรับ-รายจ่าย &amp; Data Validation Dropdown">
+  <defs>
+    <linearGradient id="bg-EXCEL_L05_T1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ecfdf5"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="hdr-EXCEL_L05_T1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#047857"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+  <rect width="840" height="310" rx="20" fill="url(#bg-EXCEL_L05_T1)" stroke="#10b981" stroke-width="2"/>
+  <rect x="0" y="0" width="840" height="148" rx="20" fill="url(#hdr-EXCEL_L05_T1)"/>
+  <rect x="0" y="120" width="840" height="28" fill="url(#hdr-EXCEL_L05_T1)"/>
+  <circle cx="785" cy="48" r="70" fill="#ffffff" opacity="0.10"/>
+  <circle cx="730" cy="120" r="46" fill="#ffffff" opacity="0.08"/>
+
+  <rect x="46" y="24" width="430" height="28" rx="14" fill="#ffffff" opacity="0.22"/>
+  <text x="64" y="43" fill="#ffffff" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="15" font-weight="700">EXCEL • ทุกระดับ • หน่วยที่ 2 • แผน 5 • หัวข้อ 1</text>
+  <rect x="592" y="24" width="202" height="28" rx="14" fill="#ffffff" opacity="0.92"/>
+  <text x="693" y="43" text-anchor="middle" fill="#047857" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="13" font-weight="700">แผนผังการคำนวณและกราฟ Excel</text>
+
+  <text x="46" y="92" fill="#ffffff" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="25" font-weight="800">หัวข้อที่ 1 : โครงสร้างตารางบัญชีรายรับ-รายจ่าย</text>
+  <text x="46" y="124" fill="#f8fafc" font-family="'TH SarabunPSK', 'Sarabun', sans-serif" font-size="22" font-weight="700">&amp; Data Validation Dropdown</text>
+
+  <g font-family="'TH SarabunPSK', 'Sarabun', sans-serif">
+    
+  <g transform="translate(46, 172)">
+    <rect x="0" y="0" width="380" height="108" rx="14" fill="#ffffff" stroke="#10b981" stroke-width="2"/>
+    <rect x="0" y="0" width="380" height="28" rx="14" fill="#047857"/>
+    <text x="20" y="19" fill="#ffffff" font-size="13" font-weight="700">fx  =SUM(B2:B5)  •  =AVERAGE  •  =IF  •  $A$1</text>
+    <text x="18" y="52" fill="#064e3b" font-size="13" font-weight="700">1. ตารางข้อมูลสะอาด (Clean)</text>
+    <text x="18" y="74" fill="#064e3b" font-size="13" font-weight="700">2. สูตร SUM / AVG / IF / $A$1</text>
+    <text x="18" y="96" fill="#047857" font-size="13" font-weight="700">3. กราฟสื่อสารข้อมูล (Chart)</text>
+
+    <rect x="404" y="0" width="335" height="108" rx="14" fill="#ffffff" stroke="#10b981" stroke-width="2"/>
+    <text x="422" y="22" fill="#064e3b" font-size="12" font-weight="700">กราฟวิเคราะห์ข้อมูล (Data Visualization)</text>
+    <line x1="428" y1="92" x2="718" y2="92" stroke="#94a3b8" stroke-width="1.5"/>
+    <rect x="444" y="54" width="42" height="38" rx="5" fill="#34d399"/>
+    <rect x="506" y="34" width="42" height="58" rx="5" fill="#10b981"/>
+    <rect x="568" y="44" width="42" height="48" rx="5" fill="#059669"/>
+    <rect x="630" y="28" width="42" height="64" rx="5" fill="#047857"/>
+    <path d="M465 50 L527 32 L589 40 L651 24" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+  </g>
+</svg>

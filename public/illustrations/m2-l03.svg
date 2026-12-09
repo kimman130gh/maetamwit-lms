@@ -11,7 +11,7 @@
   <rect x="40" y="34" width="235" height="32" rx="16" fill="#ffffff" fill-opacity="0.22"/>
   <text x="56" y="55" font-size="14" font-weight="700" fill="#ffffff">ม.2 แผนที่ 3 • ว 4.1 ม.2/5, ว 4.2 ม.2/3</text>
   <text x="40" y="106" font-size="27" font-weight="700" fill="#ffffff">นักประดิษฐ์วงจรไฟเต้นระบำวัดแสง LDR</text>
-  <text x="40" y="138" font-size="16" fill="#e2e8f0">ต่อวงจร Plug & Play ปลอดภัย รู้จักตัวต้านทาน LED และเซนเซอร์แสง LDR</text>
+  <text x="40" y="138" font-size="16" fill="#e2e8f0">ต่อวงจร Plug &amp; Play ปลอดภัย รู้จักตัวต้านทาน LED และเซนเซอร์แสง LDR</text>
   
     <g>
       <rect x="40.0" y="175" width="228.0" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>

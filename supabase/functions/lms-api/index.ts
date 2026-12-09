@@ -164,6 +164,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const { studentCode, grade, room } = session;
+  const isTeacherDemoStudent = ['99001', '99002', '99003'].includes(studentCode);
 
   // 2. Student Dashboard payload
   if (action === 'student_dashboard') {
@@ -304,8 +305,8 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'บทเรียนนี้ยังไม่เปิดให้ห้องของคุณเข้าถึง' }, 403);
     }
 
-    // Enforce sequential unlock: if topic_no > 1, previous topic must be passed
-    if (topic.topic_no > 1) {
+    // Enforce sequential unlock: if topic_no > 1, previous topic must be passed (bypassed only for teacher demo preview accounts 99001-99003)
+    if (!isTeacherDemoStudent && topic.topic_no > 1) {
       const { data: prevTopics } = await db
         .from('lms_lesson_topics')
         .select('id')
@@ -481,8 +482,8 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'ใบงานนี้ยังไม่เปิดให้ห้องของคุณส่งงาน' }, 403);
     }
 
-    // Enforce topic mastery gate server-side if worksheet is bound to a lesson with topics
-    if (ws.lesson_id) {
+    // Enforce topic mastery gate server-side if worksheet is bound to a lesson with topics (bypassed only for teacher demo preview accounts 99001-99003)
+    if (!isTeacherDemoStudent && ws.lesson_id) {
       const { data: lessonTopics } = await db
         .from('lms_lesson_topics')
         .select('id')

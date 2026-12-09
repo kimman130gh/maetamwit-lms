@@ -37,7 +37,7 @@
       <rect x="532.0" y="175" width="228.0" height="198" rx="18" fill="#ffffff" fill-opacity="0.96" stroke="#e2e8f0" stroke-width="1.5"/>
       <rect x="546.0" y="191" width="44" height="44" rx="12" fill="#0f766e" fill-opacity="0.14"/>
       <text x="568.0" y="220" text-anchor="middle" font-size="22" font-weight="700" fill="#0f766e">⚡</text>
-      <text x="548.0" y="264" font-size="16" font-weight="700" fill="#0f172a">แอคชูเอเตอร์ & รีเลย์</text>
+      <text x="548.0" y="264" font-size="16" font-weight="700" fill="#0f172a">แอคชูเอเตอร์ &amp; รีเลย์</text>
       <text x="548.0" y="292" font-size="13.5" fill="#475569">สั่งปั๊มน้ำ พัดลม หรือเสียงเตือนทำ</text>
       <text x="548.0" y="314" font-size="13.5" fill="#475569">งานอัตโนมัติปลอดภัย</text>
       <text x="548.0" y="336" font-size="13.5" fill="#475569"></text>

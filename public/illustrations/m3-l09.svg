@@ -10,7 +10,7 @@
   <circle cx="70" cy="370" r="85" fill="#ffffff" fill-opacity="0.07"/>
   <rect x="40" y="34" width="235" height="32" rx="16" fill="#ffffff" fill-opacity="0.22"/>
   <text x="56" y="55" font-size="14" font-weight="700" fill="#ffffff">ม.3 แผนที่ 9 • ว 4.1 ม.3/4, ว 4.1 ม.3/5</text>
-  <text x="40" y="106" font-size="27" font-weight="700" fill="#ffffff">รวมพลังนักประดิษฐ์ ประกอบต้นแบบ & ทดสอบจริง</text>
+  <text x="40" y="106" font-size="27" font-weight="700" fill="#ffffff">รวมพลังนักประดิษฐ์ ประกอบต้นแบบ &amp; ทดสอบจริง</text>
   <text x="40" y="138" font-size="16" fill="#e2e8f0">ประกอบกล่องต้นแบบ วางแผนทดสอบ ประเมินจุดอ่อน ปรับปรุง และเพิ่มมูลค่า</text>
   
     <g>
