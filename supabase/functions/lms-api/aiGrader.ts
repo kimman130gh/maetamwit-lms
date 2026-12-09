@@ -192,7 +192,8 @@ export async function gradeWrittenWithGemini(input: {
   maxWrittenScore: number;
   modelName?: string;
 }): Promise<AiGradeResult | null> {
-  if (!input.apiKey || Number(input.maxWrittenScore || 0) <= 0) return null;
+  const cleanKey = (input.apiKey || '').trim();
+  if (!cleanKey || Number(input.maxWrittenScore || 0) <= 0) return null;
 
   const rubric = resolveAiRubric(input.rubricJson, input.schemaJson);
   if (rubric.length === 0) return null;
@@ -210,10 +211,13 @@ export async function gradeWrittenWithGemini(input: {
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       modelName
-    )}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
+    )}:generateContent`;
     const res = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': cleanKey,
+      },
       signal: controller.signal,
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -224,7 +228,8 @@ export async function gradeWrittenWithGemini(input: {
       }),
     });
     if (!res.ok) {
-      throw new Error(`Gemini HTTP ${res.status}`);
+      const errBody = await res.text().catch(() => '');
+      throw new Error(`Gemini HTTP ${res.status}: ${errBody.slice(0, 300)}`);
     }
     const payload = (await res.json()) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
