@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from 'jsr:@supabase/supabase-js@2/cors';
 import {
-  gradeWrittenWithGemini,
+  gradeWrittenWithAvailableAi,
   type SchemaBlockLite,
 } from './aiGrader.ts';
 import {
@@ -171,10 +171,12 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'สิทธิ์ครูผู้สอนไม่ถูกต้องหรือหมดอายุ กรุณาเข้าสู่ระบบใหม่' }, 401);
     }
 
+    const githubToken = Deno.env.get('GITHUB_MODELS_TOKEN') ?? '';
+    const openrouterKey = Deno.env.get('OPENROUTER_API_KEY') ?? '';
     const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
-    if (!geminiKey) {
+    if (!githubToken && !openrouterKey && !geminiKey) {
       return jsonResponse(
-        { error: 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY ใน Supabase Edge Function Secrets' },
+        { error: 'ยังไม่ได้ตั้งค่า AI API Key (GITHUB_MODELS_TOKEN / OPENROUTER_API_KEY / GEMINI_API_KEY) ใน Supabase Secrets' },
         503
       );
     }
@@ -196,8 +198,10 @@ Deno.serve(async (req: Request) => {
     if (!ws) return jsonResponse({ error: 'ไม่พบข้อมูลแม่แบบใบงาน' }, 404);
 
     try {
-      const aiRes = await gradeWrittenWithGemini({
-        apiKey: geminiKey,
+      const aiRes = await gradeWrittenWithAvailableAi({
+        githubToken,
+        openrouterKey,
+        geminiKey,
         worksheetTitle: ws.title,
         rubricJson: ws.rubric_json,
         schemaJson: (ws.schema_json || []) as SchemaBlockLite[],
@@ -605,13 +609,17 @@ Deno.serve(async (req: Request) => {
     const nowIso = new Date().toISOString();
     const isAutoOnly = transition.nextStatus === 'approved';
 
-    // Automatic cloud Gemini AI written grading (fail-safe: never blocks student submission)
-    let aiResult: Awaited<ReturnType<typeof gradeWrittenWithGemini>> = null;
+    // Automatic cloud AI written grading (GitHub Models -> OpenRouter -> Gemini; fail-safe)
+    let aiResult: Awaited<ReturnType<typeof gradeWrittenWithAvailableAi>> = null;
+    const githubToken = Deno.env.get('GITHUB_MODELS_TOKEN') ?? '';
+    const openrouterKey = Deno.env.get('OPENROUTER_API_KEY') ?? '';
     const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
-    if (!isAutoOnly && geminiKey) {
+    if (!isAutoOnly && (githubToken || openrouterKey || geminiKey)) {
       try {
-        aiResult = await gradeWrittenWithGemini({
-          apiKey: geminiKey,
+        aiResult = await gradeWrittenWithAvailableAi({
+          githubToken,
+          openrouterKey,
+          geminiKey,
           worksheetTitle: ws.title,
           rubricJson: ws.rubric_json,
           schemaJson: (ws.schema_json || []) as SchemaBlockLite[],
@@ -620,7 +628,7 @@ Deno.serve(async (req: Request) => {
           maxWrittenScore: Number(ws.max_written_score ?? 0),
         });
       } catch (aiErr) {
-        console.error('[lms-api] Gemini auto-grade fallback to pending_ai_grade:', aiErr);
+        console.error('[lms-api] Cloud AI auto-grade fallback to pending_ai_grade:', aiErr);
       }
     }
 

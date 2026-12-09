@@ -240,3 +240,144 @@ export async function gradeWrittenWithGemini(input: {
     clearTimeout(timer);
   }
 }
+
+export async function gradeWrittenWithOpenAiCompat(input: {
+  endpoint: string;
+  apiKey: string;
+  modelName: string;
+  providerLabel: string;
+  extraHeaders?: Record<string, string>;
+  worksheetTitle: string;
+  rubricJson: unknown;
+  schemaJson: SchemaBlockLite[];
+  modelAnswers: Record<string, unknown>;
+  studentAnswers: Record<string, unknown>;
+  maxWrittenScore: number;
+}): Promise<AiGradeResult | null> {
+  const cleanKey = (input.apiKey || '').trim();
+  if (!cleanKey || Number(input.maxWrittenScore || 0) <= 0) return null;
+
+  const rubric = resolveAiRubric(input.rubricJson, input.schemaJson);
+  if (rubric.length === 0) return null;
+
+  const prompt = buildGeminiGradingPrompt({
+    worksheetTitle: input.worksheetTitle,
+    rubric,
+    modelAnswers: input.modelAnswers,
+    studentAnswers: input.studentAnswers,
+  });
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
+  try {
+    const res = await fetch(input.endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${cleanKey}`,
+        ...(input.extraHeaders || {}),
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: input.modelName,
+        temperature: 0.2,
+        messages: [
+          {
+            role: 'system',
+            content: 'คุณคือครูผู้ช่วยตรวจใบงานภาษาไทย ตอบกลับเป็น JSON Object ที่ถูกต้องเท่านั้น',
+          },
+          { role: 'user', content: prompt },
+        ],
+      }),
+    });
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '');
+      throw new Error(`${input.providerLabel} HTTP ${res.status}: ${errBody.slice(0, 300)}`);
+    }
+    const payload = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const rawText = payload?.choices?.[0]?.message?.content || '';
+    return parseAndValidateGeminiResponse(rawText, rubric, input.maxWrittenScore, input.providerLabel);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function gradeWrittenWithAvailableAi(input: {
+  githubToken?: string;
+  openrouterKey?: string;
+  geminiKey?: string;
+  worksheetTitle: string;
+  rubricJson: unknown;
+  schemaJson: SchemaBlockLite[];
+  modelAnswers: Record<string, unknown>;
+  studentAnswers: Record<string, unknown>;
+  maxWrittenScore: number;
+}): Promise<AiGradeResult | null> {
+  const errors: string[] = [];
+
+  if ((input.githubToken || '').trim()) {
+    try {
+      const r = await gradeWrittenWithOpenAiCompat({
+        endpoint: 'https://models.github.ai/inference/chat/completions',
+        apiKey: input.githubToken!,
+        modelName: 'openai/gpt-4o-mini',
+        providerLabel: 'github-gpt-4o-mini',
+        extraHeaders: { Accept: 'application/vnd.github+json' },
+        worksheetTitle: input.worksheetTitle,
+        rubricJson: input.rubricJson,
+        schemaJson: input.schemaJson,
+        modelAnswers: input.modelAnswers,
+        studentAnswers: input.studentAnswers,
+        maxWrittenScore: input.maxWrittenScore,
+      });
+      if (r) return r;
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  if ((input.openrouterKey || '').trim()) {
+    try {
+      const r = await gradeWrittenWithOpenAiCompat({
+        endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+        apiKey: input.openrouterKey!,
+        modelName: 'openrouter/free',
+        providerLabel: 'openrouter-free',
+        extraHeaders: { 'HTTP-Referer': 'https://kimman130gh.github.io/maetamwit-lms/', 'X-Title': 'Maetamwit LMS' },
+        worksheetTitle: input.worksheetTitle,
+        rubricJson: input.rubricJson,
+        schemaJson: input.schemaJson,
+        modelAnswers: input.modelAnswers,
+        studentAnswers: input.studentAnswers,
+        maxWrittenScore: input.maxWrittenScore,
+      });
+      if (r) return r;
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  if ((input.geminiKey || '').trim()) {
+    try {
+      const r = await gradeWrittenWithGemini({
+        apiKey: input.geminiKey!,
+        worksheetTitle: input.worksheetTitle,
+        rubricJson: input.rubricJson,
+        schemaJson: input.schemaJson,
+        modelAnswers: input.modelAnswers,
+        studentAnswers: input.studentAnswers,
+        maxWrittenScore: input.maxWrittenScore,
+      });
+      if (r) return r;
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new Error(errors.join(' | '));
+  }
+  return null;
+}
