@@ -1,6 +1,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from 'jsr:@supabase/supabase-js@2/cors';
 import {
+  gradeWrittenWithGemini,
+  type SchemaBlockLite,
+} from './aiGrader.ts';
+import {
   signStudentToken,
   validateSchoolCredentials,
   verifyStudentToken,
@@ -154,6 +158,79 @@ Deno.serve(async (req: Request) => {
         seatNumber: rosterRow.seat_number ?? null,
       },
     });
+  }
+
+  // 1.5. Teacher-triggered AI grading for a submitted worksheet (requires valid Teacher Supabase Auth JWT)
+  if (action === 'teacher_ai_grade') {
+    const authHdr = req.headers.get('authorization') || '';
+    const jwt = authHdr.replace(/^Bearer\s+/i, '').trim();
+    if (!jwt) return jsonResponse({ error: 'ต้องเข้าสู่ระบบครูผู้สอนก่อนใช้งาน AI ตรวจใบงาน' }, 401);
+
+    const { data: userData, error: userErr } = await db.auth.getUser(jwt);
+    if (userErr || !userData?.user) {
+      return jsonResponse({ error: 'สิทธิ์ครูผู้สอนไม่ถูกต้องหรือหมดอายุ กรุณาเข้าสู่ระบบใหม่' }, 401);
+    }
+
+    const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
+    if (!geminiKey) {
+      return jsonResponse(
+        { error: 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY ใน Supabase Edge Function Secrets' },
+        503
+      );
+    }
+
+    const submissionId = String(body.submissionId || '');
+    if (!submissionId) return jsonResponse({ error: 'Missing submissionId' }, 400);
+
+    const { data: sub, error: subErr } = await db
+      .from('lms_submissions')
+      .select('*')
+      .eq('id', submissionId)
+      .maybeSingle();
+    if (subErr || !sub) return jsonResponse({ error: 'ไม่พบใบงานที่ส่งในระบบ' }, 404);
+
+    const [{ data: ws }, { data: keyRow }] = await Promise.all([
+      db.from('lms_worksheets').select('*').eq('id', sub.worksheet_id).maybeSingle(),
+      db.from('lms_worksheet_keys').select('answer_key_json').eq('worksheet_id', sub.worksheet_id).maybeSingle(),
+    ]);
+    if (!ws) return jsonResponse({ error: 'ไม่พบข้อมูลแม่แบบใบงาน' }, 404);
+
+    try {
+      const aiRes = await gradeWrittenWithGemini({
+        apiKey: geminiKey,
+        worksheetTitle: ws.title,
+        rubricJson: ws.rubric_json,
+        schemaJson: (ws.schema_json || []) as SchemaBlockLite[],
+        modelAnswers: (keyRow?.answer_key_json || {}) as Record<string, unknown>,
+        studentAnswers: (sub.answers_json || {}) as Record<string, unknown>,
+        maxWrittenScore: Number(ws.max_written_score ?? 0),
+      });
+      if (!aiRes) {
+        return jsonResponse({ error: 'ใบงานนี้ไม่มีข้ออัตนัยที่ต้องให้ AI ตรวจ' }, 400);
+      }
+      const nowIso = new Date().toISOString();
+      const { data: updated, error: updErr } = await db
+        .from('lms_submissions')
+        .update({
+          ai_score: aiRes.ai_score,
+          ai_rubric_json: aiRes.ai_rubric_json,
+          ai_feedback: aiRes.ai_feedback,
+          ai_graded_by: aiRes.ai_graded_by,
+          ai_graded_at: nowIso,
+          status: sub.status === 'approved' ? 'approved' : 'ai_graded',
+          updated_at: nowIso,
+        })
+        .eq('id', submissionId)
+        .select('*')
+        .single();
+      if (updErr) return jsonResponse({ error: updErr.message }, 400);
+      return jsonResponse({ submission: updated, aiResult: aiRes });
+    } catch (err) {
+      return jsonResponse(
+        { error: `AI ตรวจไม่สำเร็จ: ${err instanceof Error ? err.message : String(err)}` },
+        502
+      );
+    }
   }
 
   // All remaining actions require valid HMAC student token
@@ -528,6 +605,31 @@ Deno.serve(async (req: Request) => {
     const nowIso = new Date().toISOString();
     const isAutoOnly = transition.nextStatus === 'approved';
 
+    // Automatic cloud Gemini AI written grading (fail-safe: never blocks student submission)
+    let aiResult: Awaited<ReturnType<typeof gradeWrittenWithGemini>> = null;
+    const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
+    if (!isAutoOnly && geminiKey) {
+      try {
+        aiResult = await gradeWrittenWithGemini({
+          apiKey: geminiKey,
+          worksheetTitle: ws.title,
+          rubricJson: ws.rubric_json,
+          schemaJson: (ws.schema_json || []) as SchemaBlockLite[],
+          modelAnswers: (keyRow?.answer_key_json || {}) as Record<string, unknown>,
+          studentAnswers: answers,
+          maxWrittenScore: Number(ws.max_written_score ?? 0),
+        });
+      } catch (aiErr) {
+        console.error('[lms-api] Gemini auto-grade fallback to pending_ai_grade:', aiErr);
+      }
+    }
+
+    const finalStatus: SubmissionStatus = isAutoOnly
+      ? 'approved'
+      : aiResult
+        ? 'ai_graded'
+        : transition.nextStatus;
+
     const { data: saved, error: saveErr } = await db
       .from('lms_submissions')
       .upsert(
@@ -540,17 +642,17 @@ Deno.serve(async (req: Request) => {
           answers_json: answers,
           auto_score: graded.autoScore,
           auto_breakdown_json: graded.breakdown,
-          ai_score: null,
-          ai_rubric_json: null,
-          ai_feedback: null,
-          ai_graded_by: null,
-          ai_graded_at: null,
+          ai_score: aiResult ? aiResult.ai_score : null,
+          ai_rubric_json: aiResult ? aiResult.ai_rubric_json : null,
+          ai_feedback: aiResult ? aiResult.ai_feedback : null,
+          ai_graded_by: aiResult ? aiResult.ai_graded_by : null,
+          ai_graded_at: aiResult ? nowIso : null,
           ai_claim_token: null,
           ai_claimed_at: null,
           teacher_score: null,
           teacher_feedback: null,
           final_score: isAutoOnly ? Math.min(Number(ws.max_total_score), graded.autoScore) : null,
-          status: transition.nextStatus,
+          status: finalStatus,
           revision_count: transition.nextRevisionCount,
           is_late: transition.isLate,
           submitted_at: nowIso,
@@ -567,6 +669,7 @@ Deno.serve(async (req: Request) => {
       submission: sanitizeSubmissionForStudent(saved as Record<string, unknown>),
       autoScore: graded.autoScore,
       maxAutoScore: graded.maxAutoScore,
+      aiGraded: Boolean(aiResult),
     });
   }
 

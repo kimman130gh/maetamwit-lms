@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { CheckCheck, CheckCircle2, ExternalLink, RefreshCw, RotateCcw } from 'lucide-react';
+import { CheckCheck, CheckCircle2, ExternalLink, RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
 import { LMS_SUBJECTS, type SubjectCode } from '../../lib/subjects.ts';
-import { supabase } from '../../lib/supabase.ts';
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, supabase } from '../../lib/supabase.ts';
 import { computeFinalWorksheetScore } from '../../lib/worksheetGrading.ts';
 import type { LmsSubmission, LmsWorksheet, SubmissionStatus } from '../../types/lms.ts';
 
@@ -14,6 +14,7 @@ export function GradingQueueView() {
   const [edits, setEdits] = useState<Record<string, { score: string; feedback: string }>>({});
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const [aiGradingId, setAiGradingId] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
 
   const load = async () => {
@@ -107,6 +108,44 @@ export function GradingQueueView() {
     }
   };
 
+  const aiGradeOne = async (sub: LmsSubmission, skipReload = false) => {
+    setAiGradingId(sub.id);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const jwt = sessionData.session?.access_token || '';
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/lms-api`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${jwt}`,
+        },
+        body: JSON.stringify({ action: 'teacher_ai_grade', submissionId: sub.id }),
+      });
+      const json = (await res.json()) as { error?: string; aiResult?: { ai_score: number } };
+      if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+      if (!skipReload) {
+        setMsg(`Gemini AI ตรวจข้ออัตนัยของ ${sub.student_name} เรียบร้อย (${json.aiResult?.ai_score ?? 0} คะแนน)`);
+        await load();
+      }
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : 'ไม่สามารถเรียก AI ตรวจใบงานได้');
+    } finally {
+      setAiGradingId(null);
+    }
+  };
+
+  const aiGradeAllPending = async () => {
+    const targets = submissions.filter((s) => s.status === 'pending_ai_grade');
+    if (targets.length === 0) return;
+    setMsg(`กำลังให้ Gemini AI ตรวจข้ออัตนัย ${targets.length} รายการ...`);
+    for (const sub of targets) {
+      await aiGradeOne(sub, true);
+    }
+    setMsg(`Gemini AI ตรวจข้ออัตนัยครบ ${targets.length} รายการแล้ว พร้อมให้ครูตรวจสอบและอนุมัติ`);
+    await load();
+  };
+
   const approveAllAiGraded = async () => {
     const targets = submissions.filter((s) => s.status === 'ai_graded');
     if (targets.length === 0) return;
@@ -185,14 +224,24 @@ export function GradingQueueView() {
           </button>
         </div>
 
-        <button
-          type="button"
-          disabled={aiGradedCount === 0}
-          onClick={approveAllAiGraded}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:bg-slate-300"
-        >
-          <CheckCheck className="h-4 w-4" /> อนุมัติทั้งหมดที่ AI ตรวจแล้ว ({aiGradedCount})
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={pendingCount === 0 || aiGradingId !== null}
+            onClick={aiGradeAllPending}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:bg-slate-300"
+          >
+            <Sparkles className="h-4 w-4" /> ให้ Gemini AI ตรวจที่รอ ({pendingCount})
+          </button>
+          <button
+            type="button"
+            disabled={aiGradedCount === 0}
+            onClick={approveAllAiGraded}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:bg-slate-300"
+          >
+            <CheckCheck className="h-4 w-4" /> อนุมัติทั้งหมดที่ AI ตรวจแล้ว ({aiGradedCount})
+          </button>
+        </div>
       </div>
 
       {msg && <div className="rounded-xl bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800">{msg}</div>}
@@ -323,7 +372,16 @@ export function GradingQueueView() {
                       </button>
                     ))}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={aiGradingId === sub.id}
+                      onClick={() => aiGradeOne(sub)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      {aiGradingId === sub.id ? 'กำลังตรวจ...' : 'ให้ AI ตรวจ'}
+                    </button>
                     <button
                       type="button"
                       onClick={() => sendBackRevision(sub)}
